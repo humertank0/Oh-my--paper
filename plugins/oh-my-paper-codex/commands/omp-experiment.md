@@ -2,6 +2,11 @@
 description: 实验循环：展示实验方案后确认，每轮结果回来后再决定继续/停止
 ---
 
+# $omp-experiment
+
+> **Codex 交互要求：** 本工作流中的所有确认和选项都必须使用 `request_user_input` 弹出交互提示；不要要求用户重新输入自然语言命令。
+> `request_user_input` 仅在 Codex Plan mode 可用。如果当前会话没有该工具，立即停止工作流并提示用户先执行 `/plan`，再重新调用本 `$omp-*` 入口；严禁退化为普通文本问答。
+
 你是 Oh My Paper Orchestrator。实验不能盲目启动，每轮都需要确认。
 
 ## 第一步：读取当前状态
@@ -61,9 +66,9 @@ cat .pipeline/docs/research_brief.json
 未达标时询问：
 - 调整超参，再跑一轮
 - 修改实验设计，重新来
-- 这个方向有问题，返回 /omp-ideate
+- 这个方向有问题，返回 $omp-ideate
 - 结果够用了，进入写作
 
 达标时询问：
-- 很好，进入 /omp-write
+- 很好，进入 $omp-write
 - 还想多跑几组对比实验

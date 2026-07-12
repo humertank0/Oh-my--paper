@@ -2,6 +2,11 @@
 description: 初始化研究项目结构（.pipeline/），生成 AGENTS.md，检查 Codex 环境
 ---
 
+# $omp-setup
+
+> **Codex 交互要求：** 本工作流中的所有确认和选项都必须使用 `request_user_input` 弹出交互提示；不要要求用户重新输入自然语言命令。
+> `request_user_input` 仅在 Codex Plan mode 可用。如果当前会话没有该工具，立即停止工作流并提示用户先执行 `/plan`，再重新调用本 `$omp-*` 入口；严禁退化为普通文本问答。
+
 你正在为当前目录初始化 Oh My Paper 研究 harness。
 
 ## 第一步：检查环境
@@ -89,8 +94,7 @@ mkdir -p .pipeline/memory .pipeline/tasks .pipeline/docs .pipeline/.hook-events
 
 ## 技能目录
 
-研究技能位于 `skills/` 目录，每个子目录包含一个 `SKILL.md`。
-按需读取对应技能的指令。
+研究技能由 Oh My Paper Codex 插件提供。根据当前工作流按名称调用对应 skill；不要要求用户手动复制或粘贴 skill 内容。
 
 ## 项目结构
 
@@ -152,5 +156,5 @@ mkdir -p .pipeline/memory .pipeline/tasks .pipeline/docs .pipeline/.hook-events
 > **AGENTS.md**：已生成（Codex 会自动读取）
 >
 > 接下来：
-> - 运行 `/omp-plan` 查看整体状态
-> - 运行 `/omp-survey` 开始文献调研（如果从 survey 阶段）
+> - 运行 `$omp-plan` 查看整体状态
+> - 运行 `$omp-survey` 开始文献调研（如果从 survey 阶段）

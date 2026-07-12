@@ -135,8 +135,6 @@ git clone https://github.com/LigphiDonk/Oh-my--paper.git /tmp/oh-my-paper
 ## Claude Code 命令列表
 
 这些命令由 **Claude Code 插件**提供。
-Codex 插件目前**不会**在 Codex CLI 里自动注册 `/omp-*` 命令。
-
 所有命令以 `/omp:` 开头。
 
 | 命令 | 作用 |
@@ -387,76 +385,60 @@ Conductor 可以把代码和实验任务交给 Codex 执行：
 
 ## Codex 支持
 
-Oh My Paper 同时提供 **Codex 插件**（`oh-my-paper-codex`），共享同一套科研 harness 思路、agent 和 skills，但交互方式与 Claude Code 不完全相同。
+Oh My Paper 提供原生 **Codex 插件**，包含工作流命令、内置科研 skills、专业 agents 和生命周期 hooks。建议使用 Codex CLI 0.144.1 或更新版本。
 
 ### 在 Codex 上安装
 
 **macOS / Linux**
 
 ```bash
-# 1. 克隆仓库
 git clone https://github.com/LigphiDonk/Oh-my--paper.git /tmp/oh-my-paper
 cd /tmp/oh-my-paper
-
-# 2. 一键安装
 ./scripts/install-codex-plugin.sh
 ```
 
 **Windows（PowerShell）**
 
 ```powershell
-# 1. 克隆仓库
 git clone https://github.com/LigphiDonk/Oh-my--paper.git $env:TEMP\oh-my-paper
 Set-Location $env:TEMP\oh-my-paper
-
-# 2. 一键安装
 powershell -ExecutionPolicy Bypass -File .\scripts\install-codex-plugin.ps1
 ```
 
-安装脚本会自动完成：
+安装后重启 Codex。安装器会复制包含全部科研 skills 的自包含插件、注册本地 marketplace，并通过 Codex 安装和启用插件。
 
-- 复制插件到 `~/plugins/oh-my-paper-codex`
-- 创建或更新 `~/.agents/plugins/marketplace.json`
-- 尝试直接调用 Codex，把插件安装并启用
-- 底层使用 `node` 执行，所以请先确保 `node` 在你的 `PATH` 上
+### 在 Codex CLI 里使用
 
-如果你的环境里 `codex` 不在 `PATH` 上，脚本仍会先把插件注册进去，然后提示你去 Codex 的 Plugins 页面完成最后一步。若需要搜索，优先搜 `Oh My Paper` 或 `oh-my-paper-codex`，不要只搜 `omp`。
+在科研项目目录启动 Codex，先运行一次 `/plan` 启用 Codex 交互提示，然后输入 `$omp-*` skill 命令。两步都是 CLI 命令，不需要复制 prompt，也不需要先用自然语言描述工作流：
 
-### 在 Codex CLI 里怎么用
-
-安装完成后，在你的科研项目目录里启动 Codex：
-
-```bash
-cd /path/to/your/research-project
-codex
+```text
+$omp-setup
+$omp-plan
+$omp-survey
+$omp-ideate
+$omp-experiment
+$omp-write
+$omp-review
+$omp-sync
 ```
 
-然后用下面两种方式之一：
+必须先运行 `/plan`，因为 Codex 只在 Plan mode 提供 `request_user_input`。如果该工具不可用，工作流会拒绝退化为普通文本提问。
 
-- 直接自然语言描述，例如：`Use Oh My Paper to initialize this research project and scaffold .pipeline/`
-- 打开 `plugins/oh-my-paper-codex/prompts/` 里的工作流模板，在 Codex 会话里复制或改写后使用
+每个 `$omp-*` 入口都会通过 Codex 的 `request_user_input` 弹出对应选项，读取 `.pipeline` 状态，并调用所需的内置 skills。例如 `$omp-survey` 会编排论文 OCR 和深度调研 skills，`$omp-write` 会编排论文写作、图表生成和引用审查 skills。
 
-Codex CLI 目前**不会**把 `plugins/oh-my-paper-codex/prompts/` 下的文件自动注册成斜杠命令，所以你在 CLI 里看不到 `/omp-setup` 这类命令。
-
-### 包含内容
+### Claude Code 与 Codex 能力映射
 
 | 功能 | Claude Code | Codex CLI |
 |:---|:---|:---|
-| Agent 角色（5 个） | `agents/*.md` | `agents/*.toml` |
-| 工作流入口 | `/omp:...` 斜杠命令 | 自然语言 + `prompts/*.md` 模板 |
-| SessionStart Hook | 原生 hook | `AGENTS.md`（自动读取） |
-| 技能（34 个） | ✅ 共享 | ✅ 共享 |
-| `.pipeline/` 记忆 | ✅ | ✅ |
-| Codex 任务委派 | `/omp:delegate` → 新终端 | 原生 `/agent` 子代理 |
+| 工作流命令 | `/omp:...` | `$omp-...` |
+| 交互选项 | `AskUserQuestion` | `request_user_input` |
+| 专业角色 | `agents/*.md` | 插件 `agents/*.md` |
+| Skills | 共享目录 | 插件内置 `skills/*/SKILL.md` |
+| 生命周期自动化 | 插件 hooks | 插件 `hooks.json` |
+| 项目记忆 | `.pipeline/` | 相同的 `.pipeline/` 格式 |
+| 并行委派 | 外部 Codex 终端 | 原生子代理 |
 
-### 关键差异
-
-- **Hooks**：Codex 没有原生 hook 系统。SessionStart 等价功能通过 `AGENTS.md` 实现（Codex 启动时自动读取）。阶段转换检测嵌入在 agent 指令中。
-- **CLI 命令模型**：Claude Code 提供 `/omp:...` 斜杠命令；Codex CLI 目前不会把插件里的 `prompts/*.md` 自动注册成 `/omp-*` 命令，因此需要用自然语言或手动复用模板。
-- **可以共存**：Codex 插件（`plugins/oh-my-paper-codex/`）与 Claude Code 插件（`plugins/oh-my-paper/`）完全独立，互不影响。
-- **安装脚本**：macOS/Linux 用 `scripts/install-codex-plugin.sh`，Windows 用 `scripts/install-codex-plugin.ps1`。脚本会合并 marketplace 条目，不会直接覆盖你已有的本地插件列表。
-- **Codex 的发现机制**：Codex 需要 `~/.agents/plugins/marketplace.json` 里有合法条目，同时插件目录位于 `~/plugins/<plugin-name>/`。只把文件复制到 `~/.codex/plugins/`，UI 不会收录。
-- **Codex 的安装状态**：marketplace 里有条目，只代表插件会出现在 Plugins 页面；你仍然需要在页面里点一次 Install，它才会变成已安装、已启用。
+Codex 插件现在是优先支持的工作流入口。仓库仍保留 Claude Code 文件用于兼容，但后续工作流可以优先针对 Codex 优化。
 
 ---
 

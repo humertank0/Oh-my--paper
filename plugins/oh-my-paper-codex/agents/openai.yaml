@@ -1,0 +1,4 @@
+interface:
+  display_name: "Oh My Paper"
+  short_description: "Run structured academic research workflows"
+  default_prompt: "Use Oh My Paper to inspect the current research project, show the available workflow choices, and continue from the current .pipeline state."

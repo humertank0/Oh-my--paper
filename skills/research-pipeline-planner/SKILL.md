@@ -1,6 +1,7 @@
 ---
 id: research-pipeline-planner
 name: Research Pipeline Planner
+description: "Plan and coordinate the staged Oh My Paper research pipeline and its project memory."
 version: 1.0.0
 stages: [survey, ideation, experiment, publication, promotion]
 tools: [read_file, write_file, update_pipeline]

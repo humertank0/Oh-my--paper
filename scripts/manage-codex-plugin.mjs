@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { access, cp, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { access, cp, mkdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -118,9 +118,15 @@ async function installPlugin({ sourceDir, pluginDir, marketplacePath, skipAppSer
   const sourceManifestPath = path.join(sourceDir, ".codex-plugin", "plugin.json");
   await readFile(sourceManifestPath, "utf8");
 
+  // The repository keeps plugin/skills as a symlink to avoid duplicating the
+  // shared catalog. Materialize it during installation so the installed plugin
+  // is self-contained and remains valid after the repository is removed.
+  const sourceSkillsDir = await realpath(path.join(sourceDir, "skills"));
   await rm(pluginDir, { recursive: true, force: true });
   await mkdir(path.dirname(pluginDir), { recursive: true });
   await cp(sourceDir, pluginDir, { recursive: true, force: true });
+  await rm(path.join(pluginDir, "skills"), { recursive: true, force: true });
+  await cp(sourceSkillsDir, path.join(pluginDir, "skills"), { recursive: true, force: true });
 
   const { marketplace } = await loadMarketplace(marketplacePath);
   marketplace.plugins = upsertPluginEntry(marketplace.plugins);

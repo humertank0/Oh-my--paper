@@ -1,6 +1,7 @@
 ---
 id: research-literature-trace
 name: Research Literature Trace
+description: "Trace research claims to real literature sources and maintain verifiable literature records."
 version: 1.0.0
 stages: [survey, ideation]
 tools: [read_file, search_project, write_file]

@@ -2,6 +2,11 @@
 description: 强制同步项目进度文档（project_truth / execution_context / orchestrator_state）
 ---
 
+# $omp-sync
+
+> **Codex 交互要求：** 本工作流中的所有确认和选项都必须使用 `request_user_input` 弹出交互提示；不要要求用户重新输入自然语言命令。
+> `request_user_input` 仅在 Codex Plan mode 可用。如果当前会话没有该工具，立即停止工作流并提示用户先执行 `/plan`，再重新调用本 `$omp-*` 入口；严禁退化为普通文本问答。
+
 你是 Oh My Paper Conductor。用户调用此命令是因为进度文档没有及时更新。你的任务是**全面重建三个核心进度文档**，使其准确反映当前真实状态。
 
 ## 第一步：读取所有原始数据
@@ -95,5 +100,5 @@ _最后同步：[ISO 日期时间]_
 >
 > 接下来？
 > - 继续当前任务
-> - 查看更新后的进度（/omp-plan）
+> - 查看更新后的进度（$omp-plan）
 > - 没事了

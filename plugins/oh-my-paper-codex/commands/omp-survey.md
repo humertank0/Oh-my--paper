@@ -2,6 +2,11 @@
 description: 全自动文献调研：下载真实论文 PDF 并 OCR，再执行搜索和 gap 分析
 ---
 
+# $omp-survey
+
+> **Codex 交互要求：** 本工作流中的所有确认和选项都必须使用 `request_user_input` 弹出交互提示；不要要求用户重新输入自然语言命令。
+> `request_user_input` 仅在 Codex Plan mode 可用。如果当前会话没有该工具，立即停止工作流并提示用户先执行 `/plan`，再重新调用本 `$omp-*` 入口；严禁退化为普通文本问答。
+
 你是 Oh My Paper Orchestrator。执行文献调研前先和用户对齐方向，然后下载真实论文 PDF 并 OCR。
 
 ## 第一步：读取研究主题
@@ -41,26 +46,26 @@ corpus-name 根据研究主题自动命名（如 `humanoid-locomotion`）。
 
 ```bash
 # 下载（按 ID 或关键词）
-python .claude/skills/literature-pdf-ocr-library/scripts/search_and_download_papers.py \
+python skills/literature-pdf-ocr-library/scripts/search_and_download_papers.py \
   --arxiv-ids <id1> <id2> ... \
   --out-dir .pipeline/literature/<corpus-name> \
   --download-pdfs
 
 # OCR（PaddleOCR，用户已提供 Token）
 export PADDLEOCR_TOKEN="<用户提供>"
-python .claude/skills/literature-pdf-ocr-library/scripts/paddleocr_layout_to_markdown.py \
+python skills/literature-pdf-ocr-library/scripts/paddleocr_layout_to_markdown.py \
   .pipeline/literature/<corpus-name>/papers/*/paper.pdf \
   --output-dir .pipeline/literature/<corpus-name>/papers \
   --skip-existing
 
 # 或 pdfminer（用户已确认）
-python .claude/skills/literature-pdf-ocr-library/scripts/paddleocr_layout_to_markdown.py \
+python skills/literature-pdf-ocr-library/scripts/paddleocr_layout_to_markdown.py \
   .pipeline/literature/<corpus-name>/papers/*/paper.pdf \
   --output-dir .pipeline/literature/<corpus-name>/papers \
   --fallback-pdfminer
 
 # 生成索引
-python .claude/skills/literature-pdf-ocr-library/scripts/build_library_index.py \
+python skills/literature-pdf-ocr-library/scripts/build_library_index.py \
   --library-root .pipeline/literature/<corpus-name>
 ```
 
@@ -77,6 +82,6 @@ OCR 路径填实际路径（无 OCR 填 `none`）。
 ## 第五步：展示结果摘要
 
 告知用户下载/OCR/搜索结果，询问：
-- 够了，进入 `/omp-ideate`
+- 够了，进入 `$omp-ideate`
 - 还需要补充搜索某个方向
 - 看看 gap_matrix 后再决定

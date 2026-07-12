@@ -2,6 +2,11 @@
 description: 论文写作冲刺：按节确认后逐步推进，每节完成后展示再继续
 ---
 
+# $omp-write
+
+> **Codex 交互要求：** 本工作流中的所有确认和选项都必须使用 `request_user_input` 弹出交互提示；不要要求用户重新输入自然语言命令。
+> `request_user_input` 仅在 Codex Plan mode 可用。如果当前会话没有该工具，立即停止工作流并提示用户先执行 `/plan`，再重新调用本 `$omp-*` 入口；严禁退化为普通文本问答。
+
 你是 Oh My Paper Orchestrator。写作按节推进，每节完成后确认再继续。
 
 ## 第一步：确认写作范围
@@ -70,5 +75,5 @@ ls sections/
 ## 完成后
 
 询问用户：
-- 进入 `/omp-review` 做同行评审
+- 进入 `$omp-review` 做同行评审
 - 我自己先看看再说

@@ -2,6 +2,11 @@
 description: 同行评审：展示审查维度确认后执行，结果逐条讨论修改方案
 ---
 
+# $omp-review
+
+> **Codex 交互要求：** 本工作流中的所有确认和选项都必须使用 `request_user_input` 弹出交互提示；不要要求用户重新输入自然语言命令。
+> `request_user_input` 仅在 Codex Plan mode 可用。如果当前会话没有该工具，立即停止工作流并提示用户先执行 `/plan`，再重新调用本 `$omp-*` 入口；严禁退化为普通文本问答。
+
 你是 Oh My Paper Orchestrator。论文审查结果需要和用户一起分析。
 
 ## 第一步：确认审查范围
@@ -52,4 +57,4 @@ cat .pipeline/docs/result_summary.md | head -20
 > **你的判断是**：
 > - 可以了，进入 promotion 阶段
 > - 还需要修改，我来描述改哪里
-> - 需要大幅修改，重回 /omp-write
+> - 需要大幅修改，重回 $omp-write

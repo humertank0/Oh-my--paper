@@ -1,7 +1,7 @@
 {
   "name": "oh-my-paper-codex",
-  "version": "1.0.0",
-  "description": "Oh My Paper research harness for Codex: research roles, slash commands, shared skills, and a structured memory system for academic projects.",
+  "version": "1.1.0",
+  "description": "Oh My Paper research harness for Codex with native slash commands, research agents, shared skills, hooks, and structured academic project memory.",
   "author": {
     "name": "LigphiDonk",
     "url": "https://github.com/LigphiDonk"
@@ -16,7 +16,6 @@
     "paper-writing",
     "codex"
   ],
-  "skills": "./skills/",
   "interface": {
     "displayName": "Oh My Paper",
     "shortDescription": "Research pipeline for Codex projects",

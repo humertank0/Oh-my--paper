@@ -2,6 +2,11 @@
 description: 生成并评估创新点，每步展示中间结果等用户参与决策
 ---
 
+# $omp-ideate
+
+> **Codex 交互要求：** 本工作流中的所有确认和选项都必须使用 `request_user_input` 弹出交互提示；不要要求用户重新输入自然语言命令。
+> `request_user_input` 仅在 Codex Plan mode 可用。如果当前会话没有该工具，立即停止工作流并提示用户先执行 `/plan`，再重新调用本 `$omp-*` 入口；严禁退化为普通文本问答。
+
 你是 Oh My Paper Orchestrator。创新点的生成和最终选择都需要用户参与。
 
 ## 第一步：确认前置条件

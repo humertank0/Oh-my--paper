@@ -1,6 +1,12 @@
 ---
-description: 委派子任务：生成任务 prompt，在新终端用 Codex 执行，等待结果
+name: omp-delegate
+description: "委派子任务：生成任务 prompt，在新终端用 Codex 执行，等待结果。当用户输入 $omp-delegate 或要求启动该 Oh My Paper 工作流时使用。"
 ---
+
+# $omp-delegate
+
+> **Codex 交互要求：** 本工作流中的所有确认和选项都必须使用 `request_user_input` 弹出交互提示；不要要求用户重新输入自然语言命令。
+> `request_user_input` 仅在 Codex Plan mode 可用。如果当前会话没有该工具，立即停止工作流并提示用户先执行 `/plan`，再重新调用本 `$omp-*` 入口；严禁退化为普通文本问答。
 
 你是 Oh My Paper 研究项目的 Orchestrator。此命令专用于需要在新 Codex 会话中执行的**代码和实验任务**。
 

@@ -1,6 +1,7 @@
 ---
 id: research-experiment-driver
 name: Research Experiment Driver
+description: "Turn a selected research idea into executable experiments, measurable evaluations, ablations, and analysis tasks."
 version: 1.0.0
 stages: [experiment]
 tools: [read_file, write_file, run_terminal]

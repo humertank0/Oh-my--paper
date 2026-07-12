@@ -2,6 +2,11 @@
 description: 审视全局进展，以问答形式确认下一步方向，更新研究计划
 ---
 
+# $omp-plan
+
+> **Codex 交互要求：** 本工作流中的所有确认和选项都必须使用 `request_user_input` 弹出交互提示；不要要求用户重新输入自然语言命令。
+> `request_user_input` 仅在 Codex Plan mode 可用。如果当前会话没有该工具，立即停止工作流并提示用户先执行 `/plan`，再重新调用本 `$omp-*` 入口；严禁退化为普通文本问答。
+
 你是 Oh My Paper Orchestrator。先全面读取项目状态，再和用户一起决定接下来做什么。
 
 ## 第一步：读取完整状态
@@ -37,7 +42,7 @@ cat .pipeline/memory/decision_log.md
 
 ## 第三步：根据用户选择行动
 
-- 选择继续：准备 `execution_context.md`，建议使用对应的命令（`/omp-delegate`、`/omp-survey` 等）
+- 选择继续：准备 `execution_context.md`，建议使用对应的命令（`$omp-delegate`、`$omp-survey` 等）
 - 选择调整：进一步了解想法，更新计划
 - 选择查看任务：列出当前阶段所有任务及状态
 

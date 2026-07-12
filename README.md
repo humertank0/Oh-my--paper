@@ -135,8 +135,6 @@ git clone https://github.com/LigphiDonk/Oh-my--paper.git /tmp/oh-my-paper
 ## Claude Code Slash Commands
 
 These slash commands are provided by the **Claude Code plugin**.
-The Codex plugin does **not** currently auto-register `/omp-*` commands in the Codex CLI.
-
 All commands are prefixed with `/omp:`.
 
 | Command | What It Does |
@@ -386,76 +384,60 @@ Any change to cached content requires version bumps in **both**:
 
 ## Codex Support
 
-Oh My Paper also ships a **Codex plugin** (`oh-my-paper-codex`) that shares the same research harness concepts, agents, and skills as the Claude Code plugin.
+Oh My Paper ships a native **Codex plugin** with workflow commands, bundled research skills, specialist agents, and lifecycle hooks. Codex CLI 0.144.1 or later is recommended.
 
 ### Install on Codex
 
 **macOS / Linux**
 
 ```bash
-# 1. Clone the repo
 git clone https://github.com/LigphiDonk/Oh-my--paper.git /tmp/oh-my-paper
 cd /tmp/oh-my-paper
-
-# 2. One-command install
 ./scripts/install-codex-plugin.sh
 ```
 
 **Windows (PowerShell)**
 
 ```powershell
-# 1. Clone the repo
 git clone https://github.com/LigphiDonk/Oh-my--paper.git $env:TEMP\oh-my-paper
 Set-Location $env:TEMP\oh-my-paper
-
-# 2. One-command install
 powershell -ExecutionPolicy Bypass -File .\scripts\install-codex-plugin.ps1
 ```
 
-What the installer does:
-
-- Copies the plugin to `~/plugins/oh-my-paper-codex`
-- Creates or updates `~/.agents/plugins/marketplace.json`
-- Tries to call Codex directly so the plugin becomes installed and enabled immediately
-- Uses `node` under the hood, so make sure `node` is available on your `PATH`
-
-If `codex` is not available on your `PATH`, the script still registers the plugin and then tells you to finish the last step in Codex's Plugins page. If you search there, search for `Oh My Paper` or `oh-my-paper-codex`, not `omp`.
+Restart Codex after installation. The installer copies a self-contained plugin (including all research skills), registers its local marketplace, and installs/enables it through Codex.
 
 ### Use in Codex CLI
 
-After installation, start Codex in your research project directory:
+Start Codex in a research directory, run `/plan` once to enable Codex interactive prompts, then enter one of the `$omp-*` skill commands. Both steps are CLI commands; no prompt copying or natural-language bootstrap is required:
 
-```bash
-cd /path/to/your/research-project
-codex
+```text
+$omp-setup
+$omp-plan
+$omp-survey
+$omp-ideate
+$omp-experiment
+$omp-write
+$omp-review
+$omp-sync
 ```
 
-Then use one of these two patterns:
+`/plan` is required because Codex exposes `request_user_input` only in Plan mode. The workflow intentionally refuses to fall back to plain-text questions when that tool is unavailable.
 
-- Ask naturally, for example: `Use Oh My Paper to initialize this research project and scaffold .pipeline/`
-- Reuse the workflow prompt templates under `plugins/oh-my-paper-codex/prompts/` by copying or adapting them inside the Codex session
+Each `$omp-*` entrypoint opens the relevant interactive choices with Codex `request_user_input`, reads `.pipeline` state, and invokes the required bundled skills. For example, `$omp-survey` coordinates the literature OCR and deep-research skills; `$omp-write` coordinates paper-writing, figure-generation, and reference-audit skills.
 
-Codex CLI does **not** currently auto-register the files in `plugins/oh-my-paper-codex/prompts/` as slash commands, so `/omp-setup` and similar commands will **not** appear in the CLI command palette.
-
-### What's Included
+### Claude Code and Codex feature mapping
 
 | Feature | Claude Code | Codex CLI |
 |:---|:---|:---|
-| Agent Roles (5) | `agents/*.md` | `agents/*.toml` |
-| Workflow entrypoints | `/omp:...` slash commands | Natural-language prompts + `prompts/*.md` templates |
-| SessionStart Hook | Native hook | `AGENTS.md` (auto-read) |
-| Skills (34) | ✅ shared | ✅ shared |
-| `.pipeline/` Memory | ✅ | ✅ |
-| Codex Delegation | `/omp:delegate` → new terminal | Native `/agent` subagent |
+| Workflow commands | `/omp:...` | `$omp-...` |
+| Interactive choices | `AskUserQuestion` | `request_user_input` |
+| Specialist roles | `agents/*.md` | plugin `agents/*.md` |
+| Skills | shared catalog | plugin-bundled `skills/*/SKILL.md` |
+| Lifecycle automation | plugin hooks | plugin `hooks.json` |
+| Project memory | `.pipeline/` | same `.pipeline/` format |
+| Parallel delegation | external Codex terminal | native subagents |
 
-### Key Differences
-
-- **Hooks**: Codex doesn't have native hooks. The `SessionStart` equivalent is handled by `AGENTS.md` which Codex reads automatically. Stage transition detection is embedded in the agent instructions.
-- **CLI command model**: Claude Code exposes `/omp:...` slash commands. Codex CLI currently does not auto-register the plugin's `prompts/*.md` files as `/omp-*` slash commands, so you use natural-language prompts or copy/adapt the templates manually.
-- **Both can coexist**: The Codex plugin (`plugins/oh-my-paper-codex/`) is completely separate from the Claude Code plugin (`plugins/oh-my-paper/`). Installing one does not affect the other.
-- **Installer scripts**: Use `scripts/install-codex-plugin.sh` on macOS/Linux or `scripts/install-codex-plugin.ps1` on Windows. They merge the marketplace entry instead of overwriting your existing local plugins.
-- **Codex discovery**: Codex expects a valid `~/.agents/plugins/marketplace.json` entry plus a plugin directory under `~/plugins/<plugin-name>/`. Copying files only into `~/.codex/plugins/` is not enough for the plugin UI to discover it.
-- **Codex install state**: A marketplace entry only makes the plugin appear in the Plugins page. You must still install it there before it becomes enabled and usable.
+The Codex plugin is now the primary supported workflow surface. Claude Code files remain in the repository for compatibility, but future workflow behavior may be optimized for Codex first.
 
 ---
 
