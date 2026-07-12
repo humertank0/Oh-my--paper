@@ -1,17 +1,11 @@
 <p align="center">
-  <img src="./src/assets/qrcode.jpg" alt="交流群二维码" width="180" />
-  <br/>
-  <em>扫码加入交流群</em>
-</p>
-
-<p align="center">
   <img src="./icons/icon.png" alt="Oh My Paper" width="120" height="120" />
 </p>
 
 <h1 align="center">Oh My Paper</h1>
 
 <p align="center">
-  <strong>Claude Code 科研 harness — 把你的终端变成自主科研实验室。</strong>
+  <strong>面向 Codex CLI 的结构化学术研究工作流与项目级持久化记忆。</strong>
 </p>
 
 <p align="center">
@@ -19,460 +13,327 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/claude--code-plugin-blueviolet?style=flat-square" />
-  <img src="https://img.shields.io/badge/agents-5-ff69b4?style=flat-square" />
-  <img src="https://img.shields.io/badge/skills-34-green?style=flat-square" />
-  <img src="https://img.shields.io/badge/commands-8-blue?style=flat-square" />
-  <img src="https://img.shields.io/badge/license-MIT-orange?style=flat-square" />
+  <img src="https://img.shields.io/badge/Codex-plugin-blueviolet?style=flat-square" alt="Codex 插件" />
+  <img src="https://img.shields.io/badge/agents-5-ff69b4?style=flat-square" alt="5 个代理" />
+  <img src="https://img.shields.io/badge/skills-44-green?style=flat-square" alt="44 个技能" />
+  <img src="https://img.shields.io/badge/workflows-9-blue?style=flat-square" alt="9 个工作流" />
+  <img src="https://img.shields.io/badge/license-MIT-orange?style=flat-square" alt="MIT 许可证" />
 </p>
 
 ---
 
-## 快速开始
+## 项目概述
 
-```bash
-# 在 Claude Code 里：
-/plugin marketplace add LigphiDonk/Oh-my--paper
-/plugin install omp@oh-my-paper
-```
+Oh My Paper 是一个面向 Codex 的学术研究插件，用于以可复现、文件化的方式管理研究流程。项目提供文献调研、研究构思、实验管理、论文撰写和质量评审等工作流。项目状态保存在 `.pipeline/` 中，因此研究工作可以跨 Codex 会话延续，无需依赖聊天历史。
 
-重启 Claude Code，在你的科研项目里运行 `/omp:setup`，然后用 `/omp:survey`、`/omp:experiment`、`/omp:write` 驱动整个科研流程。不需要 GUI，不需要切窗口，所有事情都在终端里完成。
+Codex 集成是当前优先支持的使用入口。仓库同时保留原有 Claude Code 插件以提供兼容性；两种集成使用相同的 `.pipeline/` 数据格式。
 
----
+### 项目来源与 Codex 适配
 
-## 目录
+本仓库 fork 自 [LigphiDonk/Oh-my--paper](https://github.com/LigphiDonk/Oh-my--paper)。原项目开发时，Codex CLI 尚未提供与 Claude Code 相当的集成能力，难以直接实现可发现的工作流技能、结构化交互、生命周期钩子以及基于子代理的任务委派，因此原项目主要面向 Claude Code 设计。
 
-- [为什么做这个](#为什么做这个)
-- [安装](#安装)
-- [Claude Code 命令列表](#claude-code-命令列表)
-- [Agent 团队](#agent-团队)
-- [34 个研究技能](#34-个研究技能)
-- [Hooks](#hooks)
-- [科研流水线](#科研流水线)
-- [项目结构](#项目结构)
-- [记忆系统](#记忆系统)
-- [Codex 任务委派](#codex-任务委派)
-- [远程实验](#远程实验)
-- [给 AI Agent 看](#给-ai-agent-看)
-- [设计理念](#设计理念)
-- [贡献](#贡献)
-- [卸载](#卸载)
+随着 Codex 持续更新，插件清单、可发现技能、Plan mode 下的 `request_user_input`、生命周期钩子和原生子代理等能力已经能够支持此类工作流。本 fork 在保留 `.pipeline/` 项目状态格式和 Claude Code 兼容文件的基础上，将原有研究流程迁移到上述 Codex 接口，并将 Codex 作为主要的安装、使用和验证目标。
+
+### 主要能力
+
+- 9 个面向 Codex CLI 的交互式 `$omp-*` 工作流入口
+- 包含调研、构思、实验、发表和推广的五阶段研究流程
+- 5 个职责和记忆范围明确的专业代理角色
+- 44 个覆盖文献处理、实验、写作和评审的内置技能
+- 位于 `.pipeline/` 的项目级持久化状态
+- 用于恢复会话上下文和维护状态的生命周期钩子
+- 支持委派至 Codex 子代理或独立 Codex 终端
+- 可选的 SSH 和 rsync 远程实验执行能力
 
 ---
 
-## 为什么做这个
+## 环境要求
 
-Claude Code 是很强的编程 agent，但**科研不只是写代码** —— 还有文献调研、创新点评估、实验设计、论文撰写、引用核查，这些都需要特定领域的工作流。
+- Codex CLI 0.144.1 或更高版本
+- `PATH` 中可用的 Node.js
+- Git
 
-Oh My Paper 让 Claude Code **理解科研**，提供：
-
-- **结构化 5 阶段流水线** — 调研 → 创意 → 实验 → 发表 → 推广
-- **5 个专职 agent 角色** — 各自有独立记忆和明确职责
-- **34 个内置研究技能** — 从论文搜索到图表生成
-- **后台 hooks** — 每次开会话自动注入项目上下文、触发角色选择
-- **Codex 任务委派** — 把并行任务交给另一个终端里的 Codex 跑
-
-装好就不用管了。会话越来越智能，科研进展有人帮你记。
+远程实验还需要 SSH、rsync 以及已完成配置的远程运行环境。
 
 ---
 
 ## 安装
 
-### 第一步：添加 marketplace
+### macOS 和 Linux
 
 ```bash
-/plugin marketplace add LigphiDonk/Oh-my--paper
-```
-
-### 第二步：安装插件
-
-```bash
-/plugin install omp@oh-my-paper
-```
-
-### 第三步：重启 Claude Code
-
-hooks 需要重启才能生效。
-
-### 第四步：初始化项目
-
-```bash
-/omp:setup
-```
-
-这一步会创建 `.pipeline/` 目录，并把 SessionStart hook 注册到项目的 `.claude/settings.json`。
-
-### 更新插件
-
-最可靠的更新方式：
-
-```bash
-/plugin uninstall omp
-/plugin install omp@oh-my-paper
-/reload-plugins
-```
-
-或者直接覆盖插件缓存（更快，不需要重启）：
-
-```bash
-cp -r /path/to/oh-my-paper/plugins/oh-my-paper/. \
-  ~/.claude/plugins/cache/oh-my-paper/omp/1.0.0/
-# 然后在 Claude Code 里：
-/reload-plugins
-```
-
-### 从本地目录安装
-
-```bash
-git clone https://github.com/LigphiDonk/Oh-my--paper.git /tmp/oh-my-paper
-# 在 Claude Code 里：
-/plugin marketplace add /tmp/oh-my-paper
-/plugin install omp@oh-my-paper
-```
-
----
-
-## Claude Code 命令列表
-
-这些命令由 **Claude Code 插件**提供。
-所有命令以 `/omp:` 开头。
-
-| 命令 | 作用 |
-|------|------|
-| `/omp:setup` | 初始化研究项目——创建 `.pipeline/`、记忆文件，注册 SessionStart hook |
-| `/omp:survey` | AI 辅助文献调研——搜索论文，整理 `literature_bank.md` |
-| `/omp:ideate` | 基于调研结果生成并评估创新点 |
-| `/omp:experiment` | 设计实验、编写评估代码、在远程节点上运行 |
-| `/omp:write` | 撰写论文章节、生成图表和标题、管理 LaTeX 文件 |
-| `/omp:review` | 同行评审——提交前对论文或实验结果做质量把关 |
-| `/omp:delegate` | 生成 Codex prompt 委派代码/实验任务；等待结果后自动更新项目状态 |
-| `/omp:plan` | 查看全局进展，确认下一步方向，更新研究计划 |
-
-### 典型用法
-
-```bash
-/omp:setup          # 初始化项目
-/omp:survey         # 开始文献调研
-/omp:ideate         # 生成创新点
-/omp:experiment     # 设计并运行实验
-/omp:write          # 撰写论文
-/omp:review         # 最终质量把关
-```
-
----
-
-## Agent 团队
-
-在 Oh My Paper 项目里打开 Claude Code，`SessionStart` hook 会自动触发，Claude 立即弹出角色选择。每个角色有**独立的记忆范围**——只读写它需要的文件。
-
-| 角色 | 职责 | 记忆范围 |
-|------|------|---------|
-| **Conductor（统筹者）** | 全局规划、评审产出、派发任务、每个子任务完成后自动更新 `project_truth` | `project_truth` · `orchestrator_state` · `tasks.json` · `review_log` · `agent_handoff` · `decision_log` |
-| **Literature Scout（文献侦察）** | 搜索论文、整理文献库 | `project_truth` · `execution_context` · `literature_bank` · `decision_log` |
-| **Experiment Driver（实验执行）** | 设计实验、编写代码、运行评估 | `execution_context` · `experiment_ledger` · `research_brief.json` · `project_truth` |
-| **Paper Writer（论文写手）** | 撰写章节、生成图表、审查引用 | `execution_context` · `result_summary` · `literature_bank` · `agent_handoff` |
-| **Reviewer（评审者）** | 同行评审、质量把关、一致性检查 | `execution_context` · `project_truth` · `result_summary` |
-
-### 工作流
-
-```
-开启会话
-    → SessionStart hook 触发
-        → Claude 弹出角色选择
-            → Agent 加载对应记忆文件
-                → 以该角色身份工作
-                    → 子任务完成：自动更新 tasks.json + project_truth
-                        → 下次会话从上次断点继续
-```
-
-**关键设计：**
-
-- **记忆隔离** — 论文写手看不到统筹者的编排状态；文献侦察看不到实验结果。防止上下文污染，让每个 agent 保持专注。
-- **共享状态** — `tasks.json` 和 `project_truth.md` 是所有角色的公共地带，每个子任务结束后更新。
-- **无需手动同步** — Conductor 在每个子任务完成后自动把 `tasks.json` 里的任务标为 `done`，并往 `project_truth.md` 追加进展记录，不需要你提醒。
-
----
-
-## 34 个研究技能
-
-技能是 Claude 按需加载的结构化指令集，每个技能是一个 markdown 文件，覆盖特定的科研任务。
-
-<details>
-<summary><strong>展开完整技能列表</strong></summary>
-
-| 类别 | 技能 |
-|------|------|
-| **文献** | `paper-finder` · `paper-analyzer` · `paper-image-extractor` · `research-literature-trace` · `biorxiv-database` · `dataset-discovery` |
-| **调研与创意** | `inno-deep-research` · `gemini-deep-research` · `inno-code-survey` · `inno-idea-generation` · `inno-idea-eval` · `research-idea-convergence` |
-| **实验** | `inno-experiment-dev` · `inno-experiment-analysis` · `research-experiment-driver` · `remote-experiment` |
-| **写作** | `inno-paper-writing` · `ml-paper-writing` · `scientific-writing` · `inno-figure-gen` · `inno-reference-audit` · `research-paper-handoff` |
-| **规划与评审** | `inno-pipeline-planner` · `research-pipeline-planner` · `inno-paper-reviewer` · `inno-prepare-resources` · `inno-rclone-to-overleaf` |
-| **演示** | `making-academic-presentations` · `inno-grant-proposal` |
-| **Agent 派发** | `claude-code-dispatch` · `codex-dispatch` |
-| **领域专项** | `academic-researcher` · `bioinformatics-init-analysis` · `research-news` |
-
-</details>
-
-技能根据当前流水线阶段自动推荐。也可以在 `skills/` 目录下添加项目本地技能。
-
----
-
-## Hooks
-
-Oh My Paper 注册三个后台运行的 hook：
-
-| Hook | 触发时机 | 作用 |
-|------|---------|------|
-| **SessionStart** | 每次在此项目打开 Claude Code | 向 Claude 输出项目上下文（当前阶段、执行中任务、上次交接），然后通过 `AskUserQuestion` 提示选择角色 |
-| **Stop** | 任务完成时 | 追踪任务完成，更新 `tasks.json` |
-| **PostToolUse (Write)** | 任何文件写入后 | 检测流水线阶段跳转 |
-
-**重要：** hook 只有在项目里跑过 `/omp:setup` 后才会生效。setup 会把 SessionStart hook 注册到 `.claude/settings.json`，并创建 hook 检测所需的 `.pipeline/` 目录。
-
----
-
-## 科研流水线
-
-从想法到发表的结构化 5 阶段工作流：
-
-```
-┌──────────┐    ┌──────────┐    ┌────────────┐    ┌─────────────┐    ┌───────────┐
-│  调研    │ →  │  创意    │ →  │    实验    │ →  │    发表     │ →  │   推广    │
-│ Survey   │    │ Ideation │    │ Experiment │    │ Publication │    │ Promotion │
-└──────────┘    └──────────┘    └────────────┘    └─────────────┘    └───────────┘
-```
-
-每个阶段都有：
-- **自动生成的任务树** — 告诉你下一步做什么
-- **推荐技能** — 该阶段应该加载哪些技能
-- **上下文感知提示** — agent 读取 `tasks.json` 和 `research_brief.json`，知道该做什么
-
----
-
-## 项目结构
-
-`/omp:setup` 创建以下结构：
-
-```
-my-research/
-├── paper/                  # LaTeX 工作区
-│   ├── main.tex
-│   ├── sections/
-│   └── refs/
-├── experiment/             # 实验代码和脚本
-├── survey/                 # 文献调研产出
-├── ideation/               # 创新点、评估、计划
-├── promotion/              # 幻灯片、Demo、推广材料
-├── skills/                 # 项目本地技能
-├── .pipeline/
-│   ├── tasks/
-│   │   └── tasks.json      # 跨阶段任务树
-│   ├── docs/
-│   │   └── research_brief.json
-│   └── memory/             # Agent 记忆文件
-├── .claude/
-│   └── settings.json       # SessionStart hook 注册
-├── CLAUDE.md
-└── AGENTS.md
-```
-
----
-
-## 记忆系统
-
-每个角色读写特定的记忆文件。Conductor 负责维护共享状态同步。
-
-```
-.pipeline/memory/
-├── project_truth.md        # 项目基准 + 进展日志（每个子任务完成后追加）
-├── orchestrator_state.md   # Conductor 的编排状态
-├── execution_context.md    # 当前执行任务上下文（执行者看）
-├── experiment_ledger.md    # 实验历史和结果
-├── result_summary.md       # 最新结果（写作和评审用）
-├── review_log.md           # 评审反馈历史
-├── literature_bank.md      # 整理好的文献笔记
-├── agent_handoff.md        # 角色间交接消息
-└── decision_log.md         # 已否决方向及理由
-
-.pipeline/tasks/
-└── tasks.json              # 共享任务树（所有角色都读写）
-```
-
-记忆文件跨会话保留。`SessionStart` hook 读取这些文件并注入相关上下文——你从上次的断点继续。
-
-**自动同步规则：** Conductor 在每个子任务完成后（delegate / experiment / survey / write / review 任一）自动更新 `tasks.json`（标记任务为 done）并往 `project_truth.md` 追加进展记录，不需要你提醒。
-
----
-
-## Codex 任务委派
-
-Conductor 可以把代码和实验任务交给 Codex 执行：
-
-```bash
-/omp:delegate
-```
-
-流程：
-1. Conductor 读取项目上下文和当前任务
-2. 展示任务摘要——你确认
-3. 生成预注入上下文的完整 Codex prompt
-4. 你复制到新终端：`codex "..."`
-5. Conductor 轮询等待完成信号（`agent_handoff.md` 里的 `CODEX_DONE`）
-6. 读取结果，让你接受/修改/放弃
-7. 接受后：自动更新 `tasks.json` 和 `project_truth.md`
-
----
-
-## 远程实验
-
-`remote-experiment` 技能 + `/omp:experiment` 支持完整的自动实验循环：
-
-```
-设计方案 → 实现代码 → rsync 到服务器 → GPU 节点运行 → 解析指标 → 循环
-```
-
-- 通过 `compute-helper` CLI 实现 SSH/rsync 远程计算
-- 可配置成功阈值、最大迭代次数、失败上限
-- 结果自动回写 `experiment_ledger.md`，供论文写手使用
-
----
-
-## 给 AI Agent 看
-
-如果你是 AI agent 在安装此插件：
-
-```bash
-# 第一步：添加 marketplace
-/plugin marketplace add LigphiDonk/Oh-my--paper
-
-# 第二步：安装插件
-/plugin install omp@oh-my-paper
-
-# 第三步：验证安装
-/plugin
-# 应该显示：omp @ oh-my-paper, Status: Enabled
-
-# 第四步：用户必须重启 Claude Code（你无法代劳）
-# 告知用户："请重启 Claude Code 以激活 hooks。"
-
-# 第五步：初始化项目
-/omp:setup
-```
-
----
-
-## 设计理念
-
-> **增强，而非替代。** Claude Code 本身已经很强——我们加的是科研结构，不是覆盖它的判断。
-
-- **上下文留给推理用** — hooks 只注入必要信息；其余内容留在磁盘上的记忆文件里
-- **领域专用，不求通用** — 每个技能、agent 和命令都是为学术科研设计的
-- **不需要时无感存在** — hooks 在后台运行；你只是在写代码时不会有任何干扰
-- **可组合** — 用一个命令、用全部命令，或者就让 hooks 自己跑
-- **记忆胜于重复** — agent 记住项目上下文，你不用每次重新解释
-
----
-
-## 贡献
-
-欢迎 PR。新增技能请放在 `skills/` 目录，带好 YAML frontmatter，并更新 `research-catalog.json`。
-
-任何涉及缓存内容的改动，需要同时更新以下两个文件的版本号：
-- `plugins/oh-my-paper/.claude-plugin/plugin.json`
-- `.claude-plugin/marketplace.json`
-
----
-
-## Codex 支持
-
-Oh My Paper 提供原生 **Codex 插件**，包含工作流命令、内置科研 skills、专业 agents 和生命周期 hooks。建议使用 Codex CLI 0.144.1 或更新版本。
-
-### 在 Codex 上安装
-
-**macOS / Linux**
-
-```bash
-git clone https://github.com/LigphiDonk/Oh-my--paper.git /tmp/oh-my-paper
+git clone https://github.com/humertank0/Oh-my--paper.git /tmp/oh-my-paper
 cd /tmp/oh-my-paper
 ./scripts/install-codex-plugin.sh
 ```
 
-**Windows（PowerShell）**
+### Windows PowerShell
 
 ```powershell
-git clone https://github.com/LigphiDonk/Oh-my--paper.git $env:TEMP\oh-my-paper
+git clone https://github.com/humertank0/Oh-my--paper.git $env:TEMP\oh-my-paper
 Set-Location $env:TEMP\oh-my-paper
 powershell -ExecutionPolicy Bypass -File .\scripts\install-codex-plugin.ps1
 ```
 
-安装后重启 Codex。安装器会复制包含全部科研 skills 的自包含插件、注册本地 marketplace，并通过 Codex 安装和启用插件。
+安装脚本会将自包含插件复制到本地插件目录，在本地 marketplace 中完成注册，并尝试通过 Codex 安装和启用插件。安装完成后应重启 Codex。
 
-### 在 Codex CLI 里使用
+可使用以下命令检查仓库和插件清单：
 
-在科研项目目录启动 Codex，先运行一次 `/plan` 启用 Codex 交互提示，然后输入 `$omp-*` skill 命令。两步都是 CLI 命令，不需要复制 prompt，也不需要先用自然语言描述工作流：
+```bash
+codex plugin list
+npm run codex:plugin:check
+```
+
+### 更新
+
+拉取仓库的最新改动后，重新运行对应平台的安装脚本。安装脚本会替换现有本地插件文件，并保留插件的启用状态。
+
+---
+
+## 开始使用
+
+在研究项目根目录启动 Codex。调用 Oh My Paper 工作流之前，先进入 Plan mode：
 
 ```text
+/plan
 $omp-setup
+```
+
+`$omp-setup` 会询问研究主题和初始阶段，随后创建 `AGENTS.md` 与 `.pipeline/` 项目状态。初始化问题完成前不会创建该目录。
+
+Codex 仅在 Plan mode 中提供 `request_user_input`。由于工作流使用此工具完成结构化决策，当工具不可用时，工作流会停止并提示运行 `/plan`，而不会改用非结构化的文本提问。
+
+初始化完成后，可根据当前研究阶段选择相应工作流。例如：
+
+```text
 $omp-plan
 $omp-survey
 $omp-ideate
 $omp-experiment
 $omp-write
 $omp-review
-$omp-sync
 ```
 
-必须先运行 `/plan`，因为 Codex 只在 Plan mode 提供 `request_user_input`。如果该工具不可用，工作流会拒绝退化为普通文本提问。
+Codex 可以发现并自动补全已安装的 `$omp-*` 技能。用户无需另外编写启动提示词，也无需手动复制技能说明。
 
-每个 `$omp-*` 入口都会通过 Codex 的 `request_user_input` 弹出对应选项，读取 `.pipeline` 状态，并调用所需的内置 skills。例如 `$omp-survey` 会编排论文 OCR 和深度调研 skills，`$omp-write` 会编排论文写作、图表生成和引用审查 skills。
+---
 
-### Claude Code 与 Codex 能力映射
+## 工作流参考
 
-| 功能 | Claude Code | Codex CLI |
+| 工作流 | 用途 |
+|:---|:---|
+| `$omp-setup` | 收集项目设置，并初始化 `AGENTS.md` 和 `.pipeline/` |
+| `$omp-plan` | 读取项目状态、检查研究进度并确定下一项工作 |
+| `$omp-survey` | 获取和处理论文，并组织文献调研 |
+| `$omp-ideate` | 生成研究方案，并评估新颖性与可行性 |
+| `$omp-experiment` | 设计、执行和记录实验迭代 |
+| `$omp-write` | 组织论文撰写、图表制作和引用核查 |
+| `$omp-review` | 执行结构化评审并记录必要修改 |
+| `$omp-sync` | 根据当前项目状态重建核心进度记录 |
+| `$omp-delegate` | 准备有明确边界的任务，并委派给 Codex 子代理或独立终端 |
+
+每个工作流都会读取 `.pipeline/` 中的相关文件，并调用所需的内置技能。
+
+---
+
+## 研究流程
+
+默认研究流程包含五个阶段：
+
+```text
+调研 → 构思 → 实验 → 发表 → 推广
+```
+
+项目任务树用于记录各阶段的工作。工作流根据 `tasks.json` 和 `research_brief.json` 判断当前阶段、活动任务和适用技能。该流程允许按项目需要调整：项目可以从任一受支持阶段开始，也可以单独使用某个工作流。
+
+---
+
+## 代理角色
+
+| 角色 | 职责 | 主要状态文件 |
 |:---|:---|:---|
-| 工作流命令 | `/omp:...` | `$omp-...` |
-| 交互选项 | `AskUserQuestion` | `request_user_input` |
-| 专业角色 | `agents/*.md` | 插件 `agents/*.md` |
-| Skills | 共享目录 | 插件内置 `skills/*/SKILL.md` |
-| 生命周期自动化 | 插件 hooks | 插件 `hooks.json` |
-| 项目记忆 | `.pipeline/` | 相同的 `.pipeline/` 格式 |
-| 并行委派 | 外部 Codex 终端 | 原生子代理 |
+| **Conductor** | 制定计划、检查产出、协调任务并维护共享项目状态 | `project_truth.md`、`orchestrator_state.md`、`tasks.json`、`review_log.md`、`agent_handoff.md`、`decision_log.md` |
+| **Literature Scout** | 检索和分析文献，并维护文献记录 | `project_truth.md`、`execution_context.md`、`literature_bank.md`、`decision_log.md` |
+| **Experiment Driver** | 设计实验、实现代码、执行评估并记录结果 | `execution_context.md`、`experiment_ledger.md`、`research_brief.json`、`project_truth.md` |
+| **Paper Writer** | 准备论文内容、图表和参考文献 | `execution_context.md`、`result_summary.md`、`literature_bank.md`、`agent_handoff.md` |
+| **Reviewer** | 检查论文与实验结果的质量和一致性 | `execution_context.md`、`project_truth.md`、`result_summary.md` |
 
-Codex 插件现在是优先支持的工作流入口。仓库仍保留 Claude Code 文件用于兼容，但后续工作流可以优先针对 Codex 优化。
+角色状态划分用于减少不必要的上下文加载；`project_truth.md` 和 `tasks.json` 则提供共享的项目进度信息。
+
+---
+
+## 项目状态
+
+`$omp-setup` 完成后，会在当前项目中创建以下结构：
+
+```text
+my-research-project/
+├── AGENTS.md
+└── .pipeline/
+    ├── docs/
+    │   └── research_brief.json
+    ├── tasks/
+    │   └── tasks.json
+    └── memory/
+        ├── project_truth.md
+        ├── orchestrator_state.md
+        ├── execution_context.md
+        ├── experiment_ledger.md
+        ├── result_summary.md
+        ├── review_log.md
+        ├── literature_bank.md
+        ├── agent_handoff.md
+        └── decision_log.md
+```
+
+各文件的用途如下：
+
+| 文件 | 用途 |
+|:---|:---|
+| `research_brief.json` | 研究主题、目标、当前阶段和成功标准 |
+| `tasks.json` | 共享任务树和任务状态 |
+| `project_truth.md` | 已确认的项目事实、决策和进度历史 |
+| `orchestrator_state.md` | Conductor 使用的规划状态 |
+| `execution_context.md` | 当前任务的范围和执行上下文 |
+| `experiment_ledger.md` | 实验配置、结果和指标 |
+| `result_summary.md` | 用于写作和评审的汇总结果 |
+| `review_log.md` | 评审意见和必要修改 |
+| `literature_bank.md` | 结构化文献笔记 |
+| `agent_handoff.md` | 角色之间或委派任务之间的交接记录 |
+| `decision_log.md` | 已接受和已否决的决策及其理由 |
+
+上述文件而非 Codex 会话历史构成项目状态的持久化来源。会话结束后这些文件仍然保留，并可根据项目需要纳入版本控制。
+
+---
+
+## 技能
+
+插件包含 44 个技能。系统会根据所选工作流和当前研究阶段按需加载技能。
+
+<details>
+<summary><strong>完整技能目录</strong></summary>
+
+| 分类 | 技能 |
+|:---|:---|
+| **文献** | `paper-finder` · `paper-analyzer` · `paper-image-extractor` · `research-literature-trace` · `biorxiv-database` · `dataset-discovery` |
+| **调研与构思** | `inno-deep-research` · `gemini-deep-research` · `inno-code-survey` · `inno-idea-generation` · `inno-idea-eval` · `research-idea-convergence` |
+| **实验** | `inno-experiment-dev` · `inno-experiment-analysis` · `research-experiment-driver` · `remote-experiment` |
+| **写作** | `inno-paper-writing` · `ml-paper-writing` · `scientific-writing` · `inno-figure-gen` · `inno-reference-audit` · `research-paper-handoff` |
+| **规划与评审** | `inno-pipeline-planner` · `research-pipeline-planner` · `inno-paper-reviewer` · `inno-prepare-resources` · `inno-rclone-to-overleaf` |
+| **演示** | `making-academic-presentations` · `inno-grant-proposal` |
+| **任务委派** | `claude-code-dispatch` · `codex-dispatch` |
+| **领域专用** | `academic-researcher` · `bioinformatics-init-analysis` · `research-news` |
+| **Codex 工作流** | `omp-setup` · `omp-plan` · `omp-survey` · `omp-ideate` · `omp-experiment` · `omp-write` · `omp-review` · `omp-sync` · `omp-delegate` |
+| **PDF 与 OCR** | `literature-pdf-ocr-library` |
+
+</details>
+
+项目专用技能可以添加到研究项目的 `skills/` 目录中。
+
+---
+
+## 生命周期钩子
+
+| 钩子 | 触发条件 | 功能 |
+|:---|:---|:---|
+| `SessionStart` | Codex 会话启动 | 检测 `.pipeline/`，并根据研究概要、执行上下文和最新交接记录生成会话上下文 |
+| `Stop` | 工作流轮次结束 | 执行项目状态同步逻辑 |
+| `PostToolUse`（`Write\|Edit`） | Codex 写入或编辑文件 | 记录事件并检查阶段转换条件 |
+
+自动生成的会话上下文来自项目文件，不会取代 `.pipeline/` 中的持久化记录。
+
+---
+
+## 任务委派
+
+`$omp-delegate` 支持对代码和实验任务进行有边界的委派。工作流将依次：
+
+1. 读取当前项目状态和任务；
+2. 展示任务范围并请求确认；
+3. 根据 `.pipeline/` 准备执行上下文；
+4. 将任务委派给原生子代理或独立 Codex 终端；
+5. 提交结果供用户选择接受、修改或拒绝；
+6. 在结果被接受后更新 `tasks.json` 和 `project_truth.md`。
+
+该流程确保委派任务继续使用同一套项目级状态和决策记录。
+
+---
+
+## 远程实验
+
+`remote-experiment` 技能通过 `$omp-experiment` 使用，支持在远程计算资源上进行迭代实验：
+
+```text
+规划 → 实现 → 同步 → 执行 → 收集指标 → 评估
+```
+
+该功能通过 `compute-helper` CLI 使用 SSH 和 rsync。成功阈值、迭代次数上限和失败次数上限均可配置。实验结果会记录到 `experiment_ledger.md`，供后续分析和论文撰写使用。
+
+---
+
+## Claude Code 兼容性
+
+仓库保留原有 Claude Code 插件及 `/omp:...` 命令。Codex CLI 与 Claude Code 使用相同的 `.pipeline/` 项目状态格式，因此使用任一入口初始化的项目均可通过另一入口继续处理。
+
+| 能力 | Codex CLI | Claude Code |
+|:---|:---|:---|
+| 工作流入口 | 先运行 `/plan`，再运行 `$omp-...` | `/omp:...` |
+| 结构化交互 | `request_user_input` | `AskUserQuestion` |
+| 持久化项目状态 | `.pipeline/` | `.pipeline/` |
+| 当前发布优先级 | 主要支持 | 兼容支持 |
+
+新的工作流改动必须验证 Codex 行为。计划同时影响两种集成的改动，应分别在两个入口中完成验证。
+
+---
+
+## 开发与贡献
+
+贡献内容应保持共享项目状态格式的兼容性，并确保中英文文档一致。
+
+新增或修改技能时：
+
+1. 更新 `skills/` 下的对应目录；
+2. 在 `SKILL.md` 中提供有效的 YAML frontmatter；
+3. 技能目录发生变化时更新 `skills/research-catalog.json`。
+
+修改 Codex 插件时，应按需要更新 `plugins/oh-my-paper-codex/.codex-plugin/plugin.json`，并运行：
+
+```bash
+npm run codex:plugin:check
+```
+
+Claude Code 插件的缓存产物发生变化时，需要单独更新对应插件和 marketplace 的版本号。
 
 ---
 
 ## 卸载
 
-**Claude Code：**
-```bash
-/plugin uninstall omp@oh-my-paper
-```
+### Codex：macOS 和 Linux
 
-**Codex（macOS / Linux）：**
 ```bash
 ./scripts/uninstall-codex-plugin.sh
 ```
 
-**Codex（Windows / PowerShell）：**
+### Codex：Windows PowerShell
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-codex-plugin.ps1
+```
+
+### Claude Code 兼容插件
+
+```text
+/plugin uninstall omp@oh-my-paper
 ```
 
 ---
 
 ## 许可证
 
-MIT。详见 [LICENSE](./LICENSE)。
+本项目采用 MIT 许可证。详见 [LICENSE](./LICENSE)。
 
 ---
 
 ## 致谢
 
-特别感谢 **[Linux.do](https://linux.do)** 社区的支持与反馈。
-
----
-
-<p align="center">
-  <strong>Oh My Paper</strong> — 让科研在终端里自己跑起来。
-</p>
+感谢 [Linux.do](https://linux.do) 社区提供的反馈与支持。

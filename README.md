@@ -1,17 +1,11 @@
 <p align="center">
-  <img src="./src/assets/qrcode.jpg" alt="交流群二维码" width="180" />
-  <br/>
-  <em>扫码加入交流群</em>
-</p>
-
-<p align="center">
   <img src="./icons/icon.png" alt="Oh My Paper" width="120" height="120" />
 </p>
 
 <h1 align="center">Oh My Paper</h1>
 
 <p align="center">
-  <strong>A research harness for Claude Code — turn your terminal into an autonomous research lab.</strong>
+  <strong>Structured academic research workflows and persistent project memory for Codex CLI.</strong>
 </p>
 
 <p align="center">
@@ -19,459 +13,327 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/claude--code-plugin-blueviolet?style=flat-square" />
-  <img src="https://img.shields.io/badge/agents-5-ff69b4?style=flat-square" />
-  <img src="https://img.shields.io/badge/skills-34-green?style=flat-square" />
-  <img src="https://img.shields.io/badge/commands-8-blue?style=flat-square" />
-  <img src="https://img.shields.io/badge/license-MIT-orange?style=flat-square" />
+  <img src="https://img.shields.io/badge/Codex-plugin-blueviolet?style=flat-square" alt="Codex plugin" />
+  <img src="https://img.shields.io/badge/agents-5-ff69b4?style=flat-square" alt="5 agents" />
+  <img src="https://img.shields.io/badge/skills-44-green?style=flat-square" alt="44 skills" />
+  <img src="https://img.shields.io/badge/workflows-9-blue?style=flat-square" alt="9 workflows" />
+  <img src="https://img.shields.io/badge/license-MIT-orange?style=flat-square" alt="MIT license" />
 </p>
 
 ---
 
-## TL;DR
+## Overview
+
+Oh My Paper is a Codex plugin for managing academic research as a reproducible, file-backed workflow. It provides commands for literature review, research ideation, experiment management, manuscript preparation, and review. Project state is stored in `.pipeline/`, allowing work to continue across Codex sessions without relying on chat history.
+
+The Codex integration is the primary supported interface. The repository also retains the original Claude Code plugin for compatibility; both integrations use the same `.pipeline/` data format.
+
+### Project origin and Codex adaptation
+
+This repository is forked from [LigphiDonk/Oh-my--paper](https://github.com/LigphiDonk/Oh-my--paper). The original project was developed primarily for Claude Code because the Codex CLI available at that time did not provide an equivalent integration model for discoverable workflow skills, structured interactive input, lifecycle hooks, and subagent-based delegation.
+
+Subsequent Codex releases introduced the capabilities required to implement these workflows natively, including plugin manifests, discoverable skills, `request_user_input` in Plan mode, lifecycle hooks, and native subagent support. This fork adapts the original research workflow to those interfaces and makes the Codex implementation the primary installation, usage, and verification target, while retaining the shared `.pipeline/` project-state format and Claude Code compatibility files.
+
+### Core capabilities
+
+- Nine interactive `$omp-*` workflow entries for Codex CLI
+- A five-stage research process: Survey, Ideation, Experiment, Publication, and Promotion
+- Five specialist agent roles with defined responsibilities and memory scopes
+- Forty-four bundled skills for literature processing, experimentation, writing, and review
+- Project-local persistent state under `.pipeline/`
+- Lifecycle hooks for session context and state maintenance
+- Delegation to Codex subagents or separate Codex terminals
+- Optional remote experiment execution over SSH and rsync
+
+---
+
+## Requirements
+
+- Codex CLI 0.144.1 or later
+- Node.js available on `PATH`
+- Git
+
+Remote experiment execution additionally requires SSH, rsync, and a configured remote environment.
+
+---
+
+## Installation
+
+### macOS and Linux
 
 ```bash
-# In Claude Code:
-/plugin marketplace add LigphiDonk/Oh-my--paper
-/plugin install omp@oh-my-paper
-```
-
-Restart Claude Code. Run `/omp:setup` inside your research project, then drive the full pipeline with `/omp:survey`, `/omp:experiment`, and `/omp:write`. No GUI, no window-switching — everything in the terminal.
-
----
-
-## Table of Contents
-
-- [Why This Exists](#why-this-exists)
-- [Install](#install)
-- [Claude Code Slash Commands](#claude-code-slash-commands)
-- [The Agent Team](#the-agent-team)
-- [34 Research Skills](#34-research-skills)
-- [Hooks](#hooks)
-- [Research Pipeline](#research-pipeline)
-- [Project Scaffold](#project-scaffold)
-- [How Memory Works](#how-memory-works)
-- [Codex Delegation](#codex-delegation)
-- [Remote Experiments](#remote-experiments)
-- [For LLM Agents](#for-llm-agents)
-- [Philosophy](#philosophy)
-- [Contributing](#contributing)
-- [Uninstall](#uninstall)
-
----
-
-## Why This Exists
-
-Claude Code is already a great coding agent. But **research isn't just coding** — it's literature survey, idea evaluation, experiment design, paper writing, reference checking, and a dozen other things that require domain-specific workflows.
-
-Oh My Paper makes Claude Code **research-aware** by adding:
-
-- **A structured 5-stage pipeline** — Survey → Ideation → Experiment → Publication → Promotion
-- **5 specialized agent roles** — each with isolated memory and clear responsibilities
-- **34 built-in research skills** — from paper search to figure generation
-- **Background hooks** — auto-inject project context at session start, prompt role selection, track task completion
-- **Codex delegation** — hand off parallel tasks to Codex in a separate terminal
-
-Install it and forget about it. Your sessions get smarter. Your research gets organized.
-
----
-
-## Install
-
-### Step 1: Add the marketplace
-
-```bash
-/plugin marketplace add LigphiDonk/Oh-my--paper
-```
-
-### Step 2: Install the plugin
-
-```bash
-/plugin install omp@oh-my-paper
-```
-
-### Step 3: Restart Claude Code
-
-Required for hooks to activate.
-
-### Step 4: Initialize your project
-
-```bash
-/omp:setup
-```
-
-This scaffolds the `.pipeline/` directory and registers the `SessionStart` hook for your project.
-
-### Update
-
-The most reliable way to get the latest version:
-
-```bash
-/plugin uninstall omp
-/plugin install omp@oh-my-paper
-/reload-plugins
-```
-
-Or overwrite the plugin cache directly (faster, no restart needed):
-
-```bash
-cp -r /path/to/oh-my-paper/plugins/oh-my-paper/. \
-  ~/.claude/plugins/cache/oh-my-paper/omp/1.0.0/
-# Then in Claude Code:
-/reload-plugins
-```
-
-### Install from Local Directory
-
-```bash
-git clone https://github.com/LigphiDonk/Oh-my--paper.git /tmp/oh-my-paper
-# In Claude Code:
-/plugin marketplace add /tmp/oh-my-paper
-/plugin install omp@oh-my-paper
-```
-
----
-
-## Claude Code Slash Commands
-
-These slash commands are provided by the **Claude Code plugin**.
-All commands are prefixed with `/omp:`.
-
-| Command | What It Does |
-|---------|-------------|
-| `/omp:setup` | Scaffold a new research project — creates `.pipeline/`, memory files, and registers the SessionStart hook |
-| `/omp:survey` | AI-assisted literature survey — search papers, build `literature_bank.md` |
-| `/omp:ideate` | Generate and evaluate research ideas based on survey findings |
-| `/omp:experiment` | Design experiments, write evaluation code, run on remote compute nodes |
-| `/omp:write` | Draft paper sections, generate figures and captions, manage LaTeX files |
-| `/omp:review` | Peer-review your paper or experiment results before submission |
-| `/omp:delegate` | Generate a Codex prompt for a coding/experiment task; wait for result and update project state |
-| `/omp:plan` | Review global progress, confirm next steps, update research plan |
-
-### Quick Start
-
-```bash
-/omp:setup          # scaffold the project
-/omp:survey         # start literature survey
-/omp:ideate         # generate ideas from survey
-/omp:experiment     # design & run experiments
-/omp:write          # draft the paper
-/omp:review         # final quality gate
-```
-
----
-
-## The Agent Team
-
-When you open Claude Code in an Oh My Paper project, the `SessionStart` hook fires and Claude immediately asks which role you want to take on. Each role has **isolated memory** — it only reads and writes the files it needs.
-
-| Role | Responsibility | Memory Scope |
-|------|---------------|-------------|
-| **Conductor** | Global planning, review outputs, dispatch tasks, auto-update `project_truth` after each subtask | `project_truth` · `orchestrator_state` · `tasks.json` · `review_log` · `agent_handoff` · `decision_log` |
-| **Literature Scout** | Search papers, organize literature bank | `project_truth` · `execution_context` · `literature_bank` · `decision_log` |
-| **Experiment Driver** | Design experiments, write code, run evaluations | `execution_context` · `experiment_ledger` · `research_brief.json` · `project_truth` |
-| **Paper Writer** | Draft sections, generate figures, audit references | `execution_context` · `result_summary` · `literature_bank` · `agent_handoff` |
-| **Reviewer** | Peer review, quality gate, consistency check | `execution_context` · `project_truth` · `result_summary` |
-
-### How It Works
-
-```
-Session opens
-    → SessionStart hook fires
-        → Claude asks: which role today?
-            → Agent loads role-specific memory files
-                → Works as that persona
-                    → On subtask complete: auto-updates tasks.json + project_truth
-                        → Next session picks up right where you left off
-```
-
-**Key design decisions:**
-
-- **Memory isolation** — the Paper Writer can't see the Conductor's orchestrator state; the Literature Scout can't see experiment results. This prevents context pollution.
-- **Shared state** — `tasks.json` and `project_truth.md` are the common ground, updated by all roles after each subtask.
-- **No manual sync** — the Conductor auto-updates `tasks.json` (marks tasks `done`) and appends a progress entry to `project_truth.md` whenever a subtask completes, without waiting for you to ask.
-
----
-
-## 34 Research Skills
-
-Skills are structured instruction sets that Claude loads on demand. Each skill is a markdown file covering a specific research task.
-
-<details>
-<summary><strong>Click to expand the full skill list</strong></summary>
-
-| Category | Skills |
-|----------|--------|
-| **Literature** | `paper-finder` · `paper-analyzer` · `paper-image-extractor` · `research-literature-trace` · `biorxiv-database` · `dataset-discovery` |
-| **Survey & Ideation** | `inno-deep-research` · `gemini-deep-research` · `inno-code-survey` · `inno-idea-generation` · `inno-idea-eval` · `research-idea-convergence` |
-| **Experiment** | `inno-experiment-dev` · `inno-experiment-analysis` · `research-experiment-driver` · `remote-experiment` |
-| **Writing** | `inno-paper-writing` · `ml-paper-writing` · `scientific-writing` · `inno-figure-gen` · `inno-reference-audit` · `research-paper-handoff` |
-| **Planning & Review** | `inno-pipeline-planner` · `research-pipeline-planner` · `inno-paper-reviewer` · `inno-prepare-resources` · `inno-rclone-to-overleaf` |
-| **Presentation** | `making-academic-presentations` · `inno-grant-proposal` |
-| **Agent Dispatch** | `claude-code-dispatch` · `codex-dispatch` |
-| **Domain-Specific** | `academic-researcher` · `bioinformatics-init-analysis` · `research-news` |
-
-</details>
-
-Skills are auto-recommended based on your current pipeline stage. Add project-local skills in the `skills/` directory.
-
----
-
-## Hooks
-
-Oh My Paper registers three hooks that run in the background:
-
-| Hook | Trigger | What It Does |
-|------|---------|-------------|
-| **SessionStart** | Every time you open Claude Code in this project | Outputs project context to Claude — current stage, active task, last handoff — then prompts you to pick a role via `AskUserQuestion` |
-| **Stop** | When a task completes | Tracks task completion, updates `tasks.json` |
-| **PostToolUse (Write)** | After any file write | Detects pipeline stage transitions |
-
-**Important:** Hooks only activate after running `/omp:setup` in your project. Setup registers the `SessionStart` hook in `.claude/settings.json` and creates the `.pipeline/` directory that the hook checks.
-
----
-
-## Research Pipeline
-
-A structured 5-stage workflow from idea to publication:
-
-```
-┌──────────┐    ┌──────────┐    ┌────────────┐    ┌─────────────┐    ┌───────────┐
-│  Survey  │ →  │ Ideation │ →  │ Experiment │ →  │ Publication │ →  │ Promotion │
-└──────────┘    └──────────┘    └────────────┘    └─────────────┘    └───────────┘
-```
-
-Each stage comes with:
-- **Auto-generated task trees** — what to do next
-- **Recommended skills** — which skills to load
-- **Context-aware prompts** — agents read `tasks.json` and `research_brief.json` and know what to do
-
----
-
-## Project Scaffold
-
-`/omp:setup` creates this structure:
-
-```
-my-research/
-├── paper/                  # LaTeX workspace
-│   ├── main.tex
-│   ├── sections/
-│   └── refs/
-├── experiment/             # Experiment code & scripts
-├── survey/                 # Literature survey artifacts
-├── ideation/               # Ideas, evaluations, plans
-├── promotion/              # Slides, demos, outreach
-├── skills/                 # Project-local skills
-├── .pipeline/
-│   ├── tasks/
-│   │   └── tasks.json      # Task tree across all stages
-│   ├── docs/
-│   │   └── research_brief.json
-│   └── memory/             # Agent memory files
-├── .claude/
-│   └── settings.json       # SessionStart hook registration
-├── CLAUDE.md
-└── AGENTS.md
-```
-
----
-
-## How Memory Works
-
-Each agent role reads and writes specific memory files. The Conductor is responsible for keeping shared state in sync.
-
-```
-.pipeline/memory/
-├── project_truth.md        # Ground truth + progress log (appended after each subtask)
-├── orchestrator_state.md   # Conductor's planning state
-├── execution_context.md    # Current task context for executors
-├── experiment_ledger.md    # Experiment history & results
-├── result_summary.md       # Latest results for writing & review
-├── review_log.md           # Review feedback history
-├── literature_bank.md      # Organized paper notes
-├── agent_handoff.md        # Cross-agent handoff messages
-└── decision_log.md         # Rejected directions & reasoning
-
-.pipeline/tasks/
-└── tasks.json              # Shared task tree (all roles read/write this)
-```
-
-Memory survives across sessions. The `SessionStart` hook reads these files and injects the relevant context — you pick up right where you left off.
-
-**Auto-sync rule:** The Conductor updates `tasks.json` and `project_truth.md` automatically after every subtask completes (delegate / experiment / survey / write / review). You never need to ask it to sync.
-
----
-
-## Codex Delegation
-
-The Conductor can hand off coding and experiment tasks to Codex:
-
-```bash
-/omp:delegate
-```
-
-The flow:
-1. Conductor reads project context and the current task
-2. Presents task summary — you confirm
-3. Generates a complete Codex prompt with context pre-injected
-4. You copy it to a new terminal: `codex "..."`
-5. Conductor polls for completion (`CODEX_DONE` signal in `agent_handoff.md`)
-6. Reads result, asks you to accept/revise/reject
-7. On accept: updates `tasks.json` and `project_truth.md` automatically
-
----
-
-## Remote Experiments
-
-The `remote-experiment` skill + `/omp:experiment` support a full auto-experiment loop:
-
-```
-Design plan → Implement code → rsync to server → Run on GPU → Parse metrics → Repeat
-```
-
-- SSH/rsync-based remote compute via `compute-helper` CLI
-- Configurable success thresholds, max iterations, and failure limits
-- Results flow back into `experiment_ledger.md` for the Paper Writer
-
----
-
-## For LLM Agents
-
-If you're an AI agent installing this plugin:
-
-```bash
-# Step 1: Add marketplace
-/plugin marketplace add LigphiDonk/Oh-my--paper
-
-# Step 2: Install plugin
-/plugin install omp@oh-my-paper
-
-# Step 3: Verify installation
-/plugin
-# Should show: omp @ oh-my-paper, Status: Enabled
-
-# Step 4: User must restart Claude Code (you cannot do this)
-# Tell user: "Please restart Claude Code to activate hooks."
-
-# Step 5: Initialize project
-/omp:setup
-```
-
----
-
-## Philosophy
-
-> **Enhance, don't replace.** Claude Code is already smart — we add research structure, not overrides.
-
-- **Your context is for reasoning** — hooks inject only what's needed; memory files keep the rest on disk
-- **Domain-specific, not generic** — every skill, agent, and command is designed for academic research
-- **Invisible when not needed** — hooks run in the background; no noise if you're just coding
-- **Composable** — use one command, use all of them, or just let the hooks do their thing
-- **Memory over repetition** — agents remember project context so you don't re-explain every session
-
----
-
-## Contributing
-
-PRs welcome. If you add a new skill, put it in `skills/` with proper YAML frontmatter and update `research-catalog.json`.
-
-Any change to cached content requires version bumps in **both**:
-- `plugins/oh-my-paper/.claude-plugin/plugin.json`
-- `.claude-plugin/marketplace.json`
-
----
-
-## Codex Support
-
-Oh My Paper ships a native **Codex plugin** with workflow commands, bundled research skills, specialist agents, and lifecycle hooks. Codex CLI 0.144.1 or later is recommended.
-
-### Install on Codex
-
-**macOS / Linux**
-
-```bash
-git clone https://github.com/LigphiDonk/Oh-my--paper.git /tmp/oh-my-paper
+git clone https://github.com/humertank0/Oh-my--paper.git /tmp/oh-my-paper
 cd /tmp/oh-my-paper
 ./scripts/install-codex-plugin.sh
 ```
 
-**Windows (PowerShell)**
+### Windows PowerShell
 
 ```powershell
-git clone https://github.com/LigphiDonk/Oh-my--paper.git $env:TEMP\oh-my-paper
+git clone https://github.com/humertank0/Oh-my--paper.git $env:TEMP\oh-my-paper
 Set-Location $env:TEMP\oh-my-paper
 powershell -ExecutionPolicy Bypass -File .\scripts\install-codex-plugin.ps1
 ```
 
-Restart Codex after installation. The installer copies a self-contained plugin (including all research skills), registers its local marketplace, and installs/enables it through Codex.
+The installer copies a self-contained plugin to the local plugin directory, registers it in the local marketplace, and attempts to install and enable it through Codex. Restart Codex after installation.
 
-### Use in Codex CLI
+To verify the repository and plugin manifest:
 
-Start Codex in a research directory, run `/plan` once to enable Codex interactive prompts, then enter one of the `$omp-*` skill commands. Both steps are CLI commands; no prompt copying or natural-language bootstrap is required:
+```bash
+codex plugin list
+npm run codex:plugin:check
+```
+
+### Updating
+
+Pull the latest repository changes and run the appropriate installation script again. The installer replaces the existing local plugin files while preserving the enabled plugin registration.
+
+---
+
+## Getting Started
+
+Open Codex in the root directory of the research project. Enter Plan mode before invoking an Oh My Paper workflow:
 
 ```text
+/plan
 $omp-setup
+```
+
+`$omp-setup` requests the research topic and initial stage, then creates `AGENTS.md` and the `.pipeline/` project state. The directory is created only after the initialization questions have been completed.
+
+Codex exposes `request_user_input` in Plan mode. Because the workflows use this tool for structured decisions, they stop with an instruction to run `/plan` when it is unavailable; they do not substitute an unstructured text question.
+
+After initialization, select the workflow appropriate to the current research stage. For example:
+
+```text
 $omp-plan
 $omp-survey
 $omp-ideate
 $omp-experiment
 $omp-write
 $omp-review
-$omp-sync
 ```
 
-`/plan` is required because Codex exposes `request_user_input` only in Plan mode. The workflow intentionally refuses to fall back to plain-text questions when that tool is unavailable.
-
-Each `$omp-*` entrypoint opens the relevant interactive choices with Codex `request_user_input`, reads `.pipeline` state, and invokes the required bundled skills. For example, `$omp-survey` coordinates the literature OCR and deep-research skills; `$omp-write` coordinates paper-writing, figure-generation, and reference-audit skills.
-
-### Claude Code and Codex feature mapping
-
-| Feature | Claude Code | Codex CLI |
-|:---|:---|:---|
-| Workflow commands | `/omp:...` | `$omp-...` |
-| Interactive choices | `AskUserQuestion` | `request_user_input` |
-| Specialist roles | `agents/*.md` | plugin `agents/*.md` |
-| Skills | shared catalog | plugin-bundled `skills/*/SKILL.md` |
-| Lifecycle automation | plugin hooks | plugin `hooks.json` |
-| Project memory | `.pipeline/` | same `.pipeline/` format |
-| Parallel delegation | external Codex terminal | native subagents |
-
-The Codex plugin is now the primary supported workflow surface. Claude Code files remain in the repository for compatibility, but future workflow behavior may be optimized for Codex first.
+Codex can discover and autocomplete the installed `$omp-*` skills. No bootstrap prompt or manual copying of skill instructions is required.
 
 ---
 
-## Uninstall
+## Workflow Reference
 
-**Claude Code:**
-```bash
-/plugin uninstall omp@oh-my-paper
+| Workflow | Purpose |
+|:---|:---|
+| `$omp-setup` | Collect project settings and initialize `AGENTS.md` and `.pipeline/` |
+| `$omp-plan` | Read project state, review progress, and determine the next action |
+| `$omp-survey` | Acquire and process papers, then coordinate a literature review |
+| `$omp-ideate` | Generate research proposals and assess novelty and feasibility |
+| `$omp-experiment` | Design, execute, and record experiment iterations |
+| `$omp-write` | Coordinate manuscript drafting, figure preparation, and reference auditing |
+| `$omp-review` | Perform a structured review and record required revisions |
+| `$omp-sync` | Reconstruct core progress records from the current project state |
+| `$omp-delegate` | Prepare and dispatch a bounded task to a Codex subagent or terminal |
+
+Each workflow reads the relevant files under `.pipeline/` and invokes the required bundled skills.
+
+---
+
+## Research Process
+
+The default process contains five stages:
+
+```text
+Survey → Ideation → Experiment → Publication → Promotion
 ```
 
-**Codex on macOS / Linux:**
+The project task tree records stage-specific work. Workflows use `tasks.json` and `research_brief.json` to determine the current stage, active tasks, and applicable skills. The process is intended to be adaptable: projects may begin at any supported stage and may use individual workflows independently.
+
+---
+
+## Agent Roles
+
+| Role | Responsibility | Primary state |
+|:---|:---|:---|
+| **Conductor** | Plan work, review outputs, coordinate tasks, and maintain shared project state | `project_truth.md`, `orchestrator_state.md`, `tasks.json`, `review_log.md`, `agent_handoff.md`, `decision_log.md` |
+| **Literature Scout** | Locate and analyze literature and maintain the literature record | `project_truth.md`, `execution_context.md`, `literature_bank.md`, `decision_log.md` |
+| **Experiment Driver** | Design experiments, implement code, execute evaluations, and record results | `execution_context.md`, `experiment_ledger.md`, `research_brief.json`, `project_truth.md` |
+| **Paper Writer** | Prepare manuscript content, figures, and references | `execution_context.md`, `result_summary.md`, `literature_bank.md`, `agent_handoff.md` |
+| **Reviewer** | Review manuscripts and results for quality and consistency | `execution_context.md`, `project_truth.md`, `result_summary.md` |
+
+Role-specific state limits unnecessary context loading while `project_truth.md` and `tasks.json` provide shared project status.
+
+---
+
+## Project State
+
+A completed `$omp-setup` operation creates the following structure in the current project:
+
+```text
+my-research-project/
+├── AGENTS.md
+└── .pipeline/
+    ├── docs/
+    │   └── research_brief.json
+    ├── tasks/
+    │   └── tasks.json
+    └── memory/
+        ├── project_truth.md
+        ├── orchestrator_state.md
+        ├── execution_context.md
+        ├── experiment_ledger.md
+        ├── result_summary.md
+        ├── review_log.md
+        ├── literature_bank.md
+        ├── agent_handoff.md
+        └── decision_log.md
+```
+
+The files serve the following purposes:
+
+| File | Purpose |
+|:---|:---|
+| `research_brief.json` | Research topic, objective, current stage, and success criteria |
+| `tasks.json` | Shared task tree and task status |
+| `project_truth.md` | Confirmed project facts, decisions, and progress history |
+| `orchestrator_state.md` | Planning state used by the Conductor |
+| `execution_context.md` | Scope and context for the current task |
+| `experiment_ledger.md` | Experiment configurations, outcomes, and metrics |
+| `result_summary.md` | Consolidated results used for writing and review |
+| `review_log.md` | Review findings and required revisions |
+| `literature_bank.md` | Structured literature notes |
+| `agent_handoff.md` | Handoff records between roles or delegated tasks |
+| `decision_log.md` | Accepted and rejected decisions with rationale |
+
+These files, rather than Codex session history, are the persistent source of project state. They remain available after a session ends and can be versioned with the research project where appropriate.
+
+---
+
+## Skills
+
+The plugin includes 44 skills. Skills are loaded on demand according to the selected workflow and current research stage.
+
+<details>
+<summary><strong>Complete skill catalog</strong></summary>
+
+| Category | Skills |
+|:---|:---|
+| **Literature** | `paper-finder` · `paper-analyzer` · `paper-image-extractor` · `research-literature-trace` · `biorxiv-database` · `dataset-discovery` |
+| **Survey and ideation** | `inno-deep-research` · `gemini-deep-research` · `inno-code-survey` · `inno-idea-generation` · `inno-idea-eval` · `research-idea-convergence` |
+| **Experiments** | `inno-experiment-dev` · `inno-experiment-analysis` · `research-experiment-driver` · `remote-experiment` |
+| **Writing** | `inno-paper-writing` · `ml-paper-writing` · `scientific-writing` · `inno-figure-gen` · `inno-reference-audit` · `research-paper-handoff` |
+| **Planning and review** | `inno-pipeline-planner` · `research-pipeline-planner` · `inno-paper-reviewer` · `inno-prepare-resources` · `inno-rclone-to-overleaf` |
+| **Presentation** | `making-academic-presentations` · `inno-grant-proposal` |
+| **Delegation** | `claude-code-dispatch` · `codex-dispatch` |
+| **Domain-specific** | `academic-researcher` · `bioinformatics-init-analysis` · `research-news` |
+| **Codex workflows** | `omp-setup` · `omp-plan` · `omp-survey` · `omp-ideate` · `omp-experiment` · `omp-write` · `omp-review` · `omp-sync` · `omp-delegate` |
+| **PDF and OCR** | `literature-pdf-ocr-library` |
+
+</details>
+
+Project-specific skills may be added under the research project's `skills/` directory.
+
+---
+
+## Lifecycle Hooks
+
+| Hook | Trigger | Function |
+|:---|:---|:---|
+| `SessionStart` | A Codex session starts | Detects `.pipeline/` and generates session context from the research brief, execution context, and latest handoff |
+| `Stop` | A workflow turn completes | Runs project-state synchronization logic |
+| `PostToolUse` (`Write\|Edit`) | Codex writes or edits a file | Records the event and evaluates stage-transition conditions |
+
+Generated session context is derived from project files and does not replace the persistent records under `.pipeline/`.
+
+---
+
+## Delegation
+
+`$omp-delegate` supports bounded delegation of coding and experiment tasks. The workflow:
+
+1. reads the current project state and task;
+2. presents the task scope for confirmation;
+3. prepares an execution context from `.pipeline/`;
+4. dispatches the task to a native subagent or separate Codex terminal;
+5. presents the result for acceptance, revision, or rejection; and
+6. updates `tasks.json` and `project_truth.md` after acceptance.
+
+This process keeps delegated work associated with the same project-level state and decision history.
+
+---
+
+## Remote Experiments
+
+The `remote-experiment` skill, used through `$omp-experiment`, supports iterative execution on remote compute resources:
+
+```text
+Plan → Implement → Synchronize → Execute → Collect metrics → Evaluate
+```
+
+The implementation uses SSH and rsync through the `compute-helper` CLI. Success thresholds, iteration limits, and failure limits are configurable. Experiment outcomes are recorded in `experiment_ledger.md` for subsequent analysis and manuscript preparation.
+
+---
+
+## Claude Code Compatibility
+
+The repository retains the original Claude Code plugin and `/omp:...` commands. Codex CLI and Claude Code use the same `.pipeline/` project-state format, so a project initialized with either interface can be continued with the other.
+
+| Capability | Codex CLI | Claude Code |
+|:---|:---|:---|
+| Workflow entry | `/plan`, followed by `$omp-...` | `/omp:...` |
+| Structured interaction | `request_user_input` | `AskUserQuestion` |
+| Persistent project state | `.pipeline/` | `.pipeline/` |
+| Current release priority | Primary | Compatibility |
+
+Codex behavior is the mandatory verification target for new workflow changes. Changes intended to affect both integrations should be verified independently in each interface.
+
+---
+
+## Development and Contribution
+
+Contributions should preserve the shared project-state format and maintain consistency between the English and Chinese documentation.
+
+When adding or modifying a skill:
+
+1. update the corresponding directory under `skills/`;
+2. provide valid YAML frontmatter in `SKILL.md`; and
+3. update `skills/research-catalog.json` when the catalog changes.
+
+For Codex plugin changes, update `plugins/oh-my-paper-codex/.codex-plugin/plugin.json` as required and run:
+
+```bash
+npm run codex:plugin:check
+```
+
+Claude Code plugin and marketplace versions must be updated separately when their cached artifacts change.
+
+---
+
+## Uninstallation
+
+### Codex on macOS and Linux
+
 ```bash
 ./scripts/uninstall-codex-plugin.sh
 ```
 
-**Codex on Windows (PowerShell):**
+### Codex on Windows PowerShell
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-codex-plugin.ps1
+```
+
+### Claude Code compatibility plugin
+
+```text
+/plugin uninstall omp@oh-my-paper
 ```
 
 ---
 
 ## License
 
-MIT. See [LICENSE](./LICENSE).
+This project is licensed under the MIT License. See [LICENSE](./LICENSE).
 
 ---
 
 ## Acknowledgments
 
-Special thanks to the **[Linux.do](https://linux.do)** community for your support and feedback.
-
----
-
-<p align="center">
-  <strong>Oh My Paper</strong> — Where Research Meets the Terminal.
-</p>
+The project acknowledges the [Linux.do](https://linux.do) community for its feedback and support.
