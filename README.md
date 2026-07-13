@@ -84,24 +84,118 @@ codex plugin list
 npm run codex:plugin:check
 ```
 
-### Updating
+### Upgrading an existing Codex installation
 
-Pull the latest repository changes and run the appropriate installation script again. The installer replaces the existing local plugin files while preserving the enabled plugin registration.
+The following procedure applies to users who installed an earlier Codex version of Oh My Paper, including plugin version `1.1.0` and earlier. A normal upgrade does not require uninstalling the existing plugin.
+
+#### 1. Close running Codex sessions
+
+Close all Codex processes before upgrading. An already-running process may retain the previous plugin instructions until it is restarted.
+
+#### 2. Obtain the latest repository version
+
+If the original clone is still available:
+
+```bash
+cd /path/to/Oh-my--paper
+git remote get-url origin
+git fetch origin
+git pull --ff-only
+```
+
+The remote should refer to `humertank0/Oh-my--paper`. If it still refers to the upstream `LigphiDonk/Oh-my--paper`, if the original clone is unavailable, or if local changes prevent a fast-forward pull, use a new temporary clone instead.
+
+macOS or Linux:
+
+```bash
+upgrade_dir="$(mktemp -d)/Oh-my--paper"
+git clone https://github.com/humertank0/Oh-my--paper.git "$upgrade_dir"
+cd "$upgrade_dir"
+```
+
+Windows PowerShell:
+
+```powershell
+$upgradeDir = Join-Path $env:TEMP ("Oh-my--paper-upgrade-" + [guid]::NewGuid())
+git clone https://github.com/humertank0/Oh-my--paper.git $upgradeDir
+Set-Location $upgradeDir
+```
+
+#### 3. Run the installer again
+
+macOS or Linux:
+
+```bash
+./scripts/install-codex-plugin.sh
+```
+
+Windows PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\install-codex-plugin.ps1
+```
+
+The installer removes the previous files under `~/plugins/oh-my-paper-codex`, copies the current plugin, updates the local marketplace entry, and installs or enables the updated plugin through Codex. It does not modify `.pipeline/` or `AGENTS.md` in existing research projects.
+
+#### 4. Restart Codex
+
+Start a new Codex process after the installer completes. Do not use a session that was open during the upgrade.
+
+#### 5. Verify the installed version
+
+macOS or Linux:
+
+```bash
+codex plugin list
+node -p "require(require('node:path').join(require('node:os').homedir(), 'plugins/oh-my-paper-codex/.codex-plugin/plugin.json')).version"
+```
+
+Windows PowerShell:
+
+```powershell
+codex plugin list
+(Get-Content "$HOME\plugins\oh-my-paper-codex\.codex-plugin\plugin.json" | ConvertFrom-Json).version
+```
+
+The non-Plan-mode interaction fix is included in plugin version `1.1.1` and later.
+
+#### 6. Verify workflow behavior
+
+Open a new Codex session in a research project and invoke `$omp-setup` or `$omp-ideate` without first entering Plan mode. The workflow should continue with numbered text questions instead of requesting `/plan`. Plan mode remains optional and provides structured selection controls when available.
+
+#### Clean reinstall if the old behavior remains
+
+From the latest repository clone, run the uninstaller followed by the installer, then restart Codex.
+
+macOS or Linux:
+
+```bash
+./scripts/uninstall-codex-plugin.sh
+./scripts/install-codex-plugin.sh
+```
+
+Windows PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-codex-plugin.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\install-codex-plugin.ps1
+```
+
+Existing research projects do not require a data migration for this update. Their `.pipeline/` state remains compatible. If the previous error still appears after a clean reinstall, confirm that the installed manifest reports version `1.1.1` or later and that the test is running in a newly started Codex process.
 
 ---
 
 ## Getting Started
 
-Open Codex in the root directory of the research project. Enter Plan mode before invoking an Oh My Paper workflow:
+Open Codex in the root directory of the research project and run:
 
 ```text
-/plan
 $omp-setup
 ```
 
 `$omp-setup` requests the research topic and initial stage, then creates `AGENTS.md` and the `.pipeline/` project state. The directory is created only after the initialization questions have been completed.
 
-Codex exposes `request_user_input` in Plan mode. Because the workflows use this tool for structured decisions, they stop with an instruction to run `/plan` when it is unavailable; they do not substitute an unstructured text question.
+Plan mode is optional. When `request_user_input` is available, the workflow uses structured interactive options. In other modes, it continues with concise numbered text questions instead of stopping and requiring a mode change.
 
 After initialization, select the workflow appropriate to the current research stage. For example:
 
@@ -277,8 +371,8 @@ The repository retains the original Claude Code plugin and `/omp:...` commands. 
 
 | Capability | Codex CLI | Claude Code |
 |:---|:---|:---|
-| Workflow entry | `/plan`, followed by `$omp-...` | `/omp:...` |
-| Structured interaction | `request_user_input` | `AskUserQuestion` |
+| Workflow entry | `$omp-...` | `/omp:...` |
+| Interaction | `request_user_input` in Plan mode; numbered text questions otherwise | `AskUserQuestion` |
 | Persistent project state | `.pipeline/` | `.pipeline/` |
 | Current release priority | Primary | Compatibility |
 

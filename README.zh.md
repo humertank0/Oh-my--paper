@@ -84,24 +84,118 @@ codex plugin list
 npm run codex:plugin:check
 ```
 
-### 更新
+### 升级已有的 Codex 安装
 
-拉取仓库的最新改动后，重新运行对应平台的安装脚本。安装脚本会替换现有本地插件文件，并保留插件的启用状态。
+以下流程适用于已经安装旧版 Oh My Paper Codex 插件的用户，包括插件版本 `1.1.0` 及更早版本。正常升级不需要预先卸载现有插件。
+
+#### 1. 关闭正在运行的 Codex 会话
+
+升级前关闭所有 Codex 进程。升级期间已经打开的进程可能继续使用旧版插件指令，直到进程重新启动。
+
+#### 2. 获取最新仓库版本
+
+如果仍然保留原仓库目录：
+
+```bash
+cd /path/to/Oh-my--paper
+git remote get-url origin
+git fetch origin
+git pull --ff-only
+```
+
+远程地址应指向 `humertank0/Oh-my--paper`。如果仍然指向上游 `LigphiDonk/Oh-my--paper`、没有保留原仓库，或者本地修改导致无法 fast-forward，请改用新的临时 clone。
+
+macOS 或 Linux：
+
+```bash
+upgrade_dir="$(mktemp -d)/Oh-my--paper"
+git clone https://github.com/humertank0/Oh-my--paper.git "$upgrade_dir"
+cd "$upgrade_dir"
+```
+
+Windows PowerShell：
+
+```powershell
+$upgradeDir = Join-Path $env:TEMP ("Oh-my--paper-upgrade-" + [guid]::NewGuid())
+git clone https://github.com/humertank0/Oh-my--paper.git $upgradeDir
+Set-Location $upgradeDir
+```
+
+#### 3. 重新运行安装脚本
+
+macOS 或 Linux：
+
+```bash
+./scripts/install-codex-plugin.sh
+```
+
+Windows PowerShell：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\install-codex-plugin.ps1
+```
+
+安装脚本会删除 `~/plugins/oh-my-paper-codex` 下的旧插件文件，复制当前版本，更新本地 marketplace 条目，并通过 Codex 安装或启用更新后的插件。该过程不会修改已有研究项目中的 `.pipeline/` 或 `AGENTS.md`。
+
+#### 4. 重启 Codex
+
+安装脚本执行完成后，启动新的 Codex 进程。不要继续使用升级期间已经打开的会话。
+
+#### 5. 验证已安装版本
+
+macOS 或 Linux：
+
+```bash
+codex plugin list
+node -p "require(require('node:path').join(require('node:os').homedir(), 'plugins/oh-my-paper-codex/.codex-plugin/plugin.json')).version"
+```
+
+Windows PowerShell：
+
+```powershell
+codex plugin list
+(Get-Content "$HOME\plugins\oh-my-paper-codex\.codex-plugin\plugin.json" | ConvertFrom-Json).version
+```
+
+普通模式交互修复包含在插件版本 `1.1.1` 及更高版本中。
+
+#### 6. 验证工作流行为
+
+在研究项目中启动新的 Codex 会话，不进入 Plan mode，直接调用 `$omp-setup` 或 `$omp-ideate`。工作流应当使用编号文本问题继续执行，而不是要求用户运行 `/plan`。Plan mode 仍然可以使用，并会在工具可用时提供结构化选择控件。
+
+#### 旧行为仍然存在时执行全新安装
+
+在最新仓库目录中先运行卸载脚本，再重新运行安装脚本，随后重启 Codex。
+
+macOS 或 Linux：
+
+```bash
+./scripts/uninstall-codex-plugin.sh
+./scripts/install-codex-plugin.sh
+```
+
+Windows PowerShell：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-codex-plugin.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\install-codex-plugin.ps1
+```
+
+本次更新不要求迁移已有研究项目的数据，原有 `.pipeline/` 状态保持兼容。如果全新安装后仍然出现旧错误，请确认已安装清单显示的版本为 `1.1.1` 或更高版本，并确认测试发生在新启动的 Codex 进程中。
 
 ---
 
 ## 开始使用
 
-在研究项目根目录启动 Codex。调用 Oh My Paper 工作流之前，先进入 Plan mode：
+在研究项目根目录启动 Codex，然后运行：
 
 ```text
-/plan
 $omp-setup
 ```
 
 `$omp-setup` 会询问研究主题和初始阶段，随后创建 `AGENTS.md` 与 `.pipeline/` 项目状态。初始化问题完成前不会创建该目录。
 
-Codex 仅在 Plan mode 中提供 `request_user_input`。由于工作流使用此工具完成结构化决策，当工具不可用时，工作流会停止并提示运行 `/plan`，而不会改用非结构化的文本提问。
+Plan mode 不再是必需条件。当前会话提供 `request_user_input` 时，工作流使用结构化交互选项；在其他模式下，工作流会改用简短的编号文本问题继续执行，而不会中止并要求用户切换模式。
 
 初始化完成后，可根据当前研究阶段选择相应工作流。例如：
 
@@ -277,8 +371,8 @@ my-research-project/
 
 | 能力 | Codex CLI | Claude Code |
 |:---|:---|:---|
-| 工作流入口 | 先运行 `/plan`，再运行 `$omp-...` | `/omp:...` |
-| 结构化交互 | `request_user_input` | `AskUserQuestion` |
+| 工作流入口 | `$omp-...` | `/omp:...` |
+| 交互方式 | Plan mode 下使用 `request_user_input`；其他模式使用编号文本问题 | `AskUserQuestion` |
 | 持久化项目状态 | `.pipeline/` | `.pipeline/` |
 | 当前发布优先级 | 主要支持 | 兼容支持 |
 

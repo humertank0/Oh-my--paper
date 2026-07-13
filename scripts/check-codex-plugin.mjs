@@ -33,14 +33,23 @@ for (const name of expectedCommands) {
   if (!source.includes(`# $${name}`)) throw new Error(`${name} is missing its Codex skill-command heading`);
   if (source.includes("/omp-")) throw new Error(`${name} advertises unsupported /omp-* syntax`);
   if (source.includes("AskUserQuestion")) throw new Error(`${name} still references Claude AskUserQuestion`);
+  if (!source.includes("普通文本问题继续交互") || !source.includes("不要中止工作流")) {
+    throw new Error(`${name} command does not support non-Plan-mode interaction fallback`);
+  }
+  if (source.includes("严禁退化为普通文本问答") || source.includes("立即停止工作流")) {
+    throw new Error(`${name} command still requires Plan mode`);
+  }
 }
 for (const name of expectedCommands) {
   const workflowSkill = await readFile(path.join(plugin, "skills", name, "SKILL.md"), "utf8");
   if (!workflowSkill.includes(`name: ${name}`)) throw new Error(`${name} workflow skill is missing its name`);
   if (!workflowSkill.includes("request_user_input")) throw new Error(`${name} workflow skill is not interactive`);
   if (workflowSkill.includes("/omp-")) throw new Error(`${name} workflow skill advertises unsupported /omp-* syntax`);
-  if (!workflowSkill.includes("Plan mode") || !workflowSkill.includes("严禁退化为普通文本问答")) {
-    throw new Error(`${name} does not guard request_user_input availability`);
+  if (!workflowSkill.includes("Plan mode") || !workflowSkill.includes("普通文本问题继续交互") || !workflowSkill.includes("不要中止工作流")) {
+    throw new Error(`${name} does not support non-Plan-mode interaction fallback`);
+  }
+  if (workflowSkill.includes("严禁退化为普通文本问答") || workflowSkill.includes("立即停止工作流")) {
+    throw new Error(`${name} still requires Plan mode`);
   }
   for (const dependency of requiredSkillRefs[name] ?? []) {
     if (!workflowSkill.includes(dependency)) throw new Error(`${name} does not orchestrate ${dependency}`);
