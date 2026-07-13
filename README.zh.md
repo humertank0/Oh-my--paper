@@ -30,9 +30,9 @@ Codex 集成是当前优先支持的使用入口。仓库同时保留原有 Clau
 
 ### 项目来源与 Codex 适配
 
-本仓库 fork 自 [LigphiDonk/Oh-my--paper](https://github.com/LigphiDonk/Oh-my--paper)。原项目开发时，Codex CLI 尚未提供与 Claude Code 相当的集成能力，难以直接实现可发现的工作流技能、结构化交互、生命周期钩子以及基于子代理的任务委派，因此原项目主要面向 Claude Code 设计。
+本项目源自对 [LigphiDonk/Oh-my--paper](https://github.com/LigphiDonk/Oh-my--paper) 的 fork。原项目开发时，Codex CLI 尚未提供与 Claude Code 相当的集成能力，难以直接实现可发现的工作流技能、结构化交互、生命周期钩子以及基于子代理的任务委派，因此原实现主要面向 Claude Code 设计。
 
-随着 Codex 持续更新，插件清单、可发现技能、Plan mode 下的 `request_user_input`、生命周期钩子和原生子代理等能力已经能够支持此类工作流。本 fork 在保留 `.pipeline/` 项目状态格式和 Claude Code 兼容文件的基础上，将原有研究流程迁移到上述 Codex 接口，并将 Codex 作为主要的安装、使用和验证目标。
+随着 Codex 持续更新，插件清单、可发现技能、Plan mode 下的 `request_user_input`、生命周期钩子和原生子代理等能力已经能够支持此类工作流。当前由 [humertank0/Oh-my--paper](https://github.com/humertank0/Oh-my--paper) 维护、发布和提供更新，在保留 `.pipeline/` 项目状态格式及 Claude Code 兼容文件的基础上，将研究流程迁移到上述 Codex 接口，并将 Codex 作为主要的安装、使用和验证目标。
 
 ### 主要能力
 
@@ -59,51 +59,81 @@ Codex 集成是当前优先支持的使用入口。仓库同时保留原有 Clau
 
 ## 安装
 
-### macOS 和 Linux
+Oh My Paper 支持两种 Codex 安装范围。应根据工作流需要生效的位置选择对应范围。
+
+| 范围 | Marketplace | 插件文件 | 生效范围 |
+|:---|:---|:---|:---|
+| 全局/个人级 | `~/.agents/plugins/marketplace.json` | `~/plugins/oh-my-paper-codex` | 在各个仓库中启动 Codex 时均可使用 |
+| 项目/仓库级 | `<project>/.agents/plugins/marketplace.json` | `<project>/plugins/oh-my-paper-codex` | 仅在该仓库或 worktree 中启动 Codex 时可用 |
+
+### 全局安装
+
+这是默认安装方式，适合需要在多个研究项目中使用工作流的情况。
+
+macOS 或 Linux：
 
 ```bash
 git clone https://github.com/humertank0/Oh-my--paper.git /tmp/oh-my-paper
 cd /tmp/oh-my-paper
-./scripts/install-codex-plugin.sh
+./scripts/install-codex-plugin.sh --scope global
 ```
 
-### Windows PowerShell
+Windows PowerShell：
 
 ```powershell
 git clone https://github.com/humertank0/Oh-my--paper.git $env:TEMP\oh-my-paper
 Set-Location $env:TEMP\oh-my-paper
-powershell -ExecutionPolicy Bypass -File .\scripts\install-codex-plugin.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\install-codex-plugin.ps1 --scope global
 ```
 
-安装脚本会将自包含插件复制到本地插件目录，在本地 marketplace 中完成注册，并尝试通过 Codex 安装和启用插件。安装完成后应重启 Codex。
+### 项目级安装
 
-可使用以下命令检查仓库和插件清单：
+如果插件只应在指定研究仓库中注册，应使用项目级安装。从单独的 Oh My Paper clone 运行安装程序时，必须显式提供目标项目目录。
+
+macOS 或 Linux：
 
 ```bash
-codex plugin list
+git clone https://github.com/humertank0/Oh-my--paper.git /tmp/oh-my-paper
+cd /tmp/oh-my-paper
+./scripts/install-codex-plugin.sh --scope project --project-root /path/to/research-project
+```
+
+Windows PowerShell：
+
+```powershell
+git clone https://github.com/humertank0/Oh-my--paper.git $env:TEMP\oh-my-paper
+Set-Location $env:TEMP\oh-my-paper
+powershell -ExecutionPolicy Bypass -File .\scripts\install-codex-plugin.ps1 --scope project --project-root C:\path\to\research-project
+```
+
+安装程序会把自包含插件复制到所选范围，写入或更新对应的 marketplace 条目，并尝试通过 Codex 安装和启用插件。安装过程不会创建、删除或修改研究项目中的 `.pipeline/` 或 `AGENTS.md`。安装完成后应重启 Codex。
+
+可使用以下命令校验源插件并检查两种安装范围：
+
+```bash
 npm run codex:plugin:check
+node scripts/manage-codex-plugin.mjs status --scope all --project-root /path/to/research-project
 ```
 
 ### 升级已有的 Codex 安装
 
-以下流程适用于已经安装旧版 Oh My Paper Codex 插件的用户，包括插件版本 `1.1.0` 及更早版本。正常升级不需要预先卸载现有插件。
+插件版本 `1.2.0` 提供了可识别安装范围的升级程序。该程序会检测已有的项目级安装、全局安装或两者，并在原安装范围内替换插件。现有 `.pipeline/` 状态保持兼容，不需要迁移。
 
 #### 1. 关闭正在运行的 Codex 会话
 
-升级前关闭所有 Codex 进程。升级期间已经打开的进程可能继续使用旧版插件指令，直到进程重新启动。
+升级前关闭所有 Codex 进程。未关闭的进程可能继续使用从旧版插件加载的指令。
 
-#### 2. 获取最新仓库版本
+#### 2. 获取当前维护仓库
 
-如果仍然保留原仓库目录：
+如果已有 clone 可用，并且其 `origin` 为 `humertank0/Oh-my--paper`：
 
 ```bash
 cd /path/to/Oh-my--paper
-git remote get-url origin
 git fetch origin
 git pull --ff-only
 ```
 
-远程地址应指向 `humertank0/Oh-my--paper`。如果仍然指向上游 `LigphiDonk/Oh-my--paper`、没有保留原仓库，或者本地修改导致无法 fast-forward，请改用新的临时 clone。
+如果原 clone 不可用，或者无法通过 fast-forward 更新，请创建新的临时 clone。
 
 macOS 或 Linux：
 
@@ -121,67 +151,82 @@ git clone https://github.com/humertank0/Oh-my--paper.git $upgradeDir
 Set-Location $upgradeDir
 ```
 
-#### 3. 重新运行安装脚本
+#### 3. 确认现有安装范围
+
+如果研究仓库中存在 `.agents/plugins/marketplace.json` 或 `plugins/oh-my-paper-codex`，则属于项目级安装；如果对应文件位于用户主目录下，则属于全局安装。状态命令会报告两种范围及其已安装版本：
+
+```bash
+node scripts/manage-codex-plugin.mjs status --scope all --project-root /path/to/research-project
+```
+
+当升级程序所在的 clone 与研究项目不是同一目录时，必须提供 `--project-root`。
+
+#### 4. 运行范围感知升级程序
+
+使用自动检测时，如果可能存在项目级安装，应提供研究项目路径。如果同时检测到项目级和全局安装，程序会升级两者，并在每项输出中标明对应范围。
 
 macOS 或 Linux：
 
 ```bash
-./scripts/install-codex-plugin.sh
+./scripts/update-codex-plugin.sh --project-root /path/to/research-project
 ```
 
 Windows PowerShell：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\install-codex-plugin.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\update-codex-plugin.ps1 --project-root C:\path\to\research-project
 ```
 
-安装脚本会删除 `~/plugins/oh-my-paper-codex` 下的旧插件文件，复制当前版本，更新本地 marketplace 条目，并通过 Codex 安装或启用更新后的插件。该过程不会修改已有研究项目中的 `.pipeline/` 或 `AGENTS.md`。
+如果只需升级一个已知范围，可显式指定：
 
-#### 4. 重启 Codex
+```bash
+# 仅升级全局/个人级安装
+./scripts/update-codex-plugin.sh --scope global
 
-安装脚本执行完成后，启动新的 Codex 进程。不要继续使用升级期间已经打开的会话。
+# 仅升级项目/仓库级安装
+./scripts/update-codex-plugin.sh --scope project --project-root /path/to/research-project
+```
 
-#### 5. 验证已安装版本
+PowerShell 可通过 `update-codex-plugin.ps1` 使用相同的 `--scope` 和 `--project-root` 参数。
 
-macOS 或 Linux：
+如果所选范围中不存在旧安装，升级程序不会创建新安装。新增安装范围时应使用前述安装命令。
+
+#### 5. 重启 Codex
+
+升级程序执行完成后启动新的 Codex 进程。不要继续使用升级期间已打开的会话。
+
+#### 6. 验证安装范围和版本
 
 ```bash
 codex plugin list
-node -p "require(require('node:path').join(require('node:os').homedir(), 'plugins/oh-my-paper-codex/.codex-plugin/plugin.json')).version"
+node scripts/manage-codex-plugin.mjs status --scope all --project-root /path/to/research-project
 ```
 
-Windows PowerShell：
+对于当前版本，每个已升级范围的 `installedVersion` 应为 `1.2.0`，`marketplaceHasEntry` 应为 `true`，`upgradeRequired` 应为 `false`。普通模式交互回退功能包含在版本 `1.1.1` 及更高版本中。
 
-```powershell
-codex plugin list
-(Get-Content "$HOME\plugins\oh-my-paper-codex\.codex-plugin\plugin.json" | ConvertFrom-Json).version
-```
+#### 7. 验证工作流行为
 
-普通模式交互修复包含在插件版本 `1.1.1` 及更高版本中。
-
-#### 6. 验证工作流行为
-
-在研究项目中启动新的 Codex 会话，不进入 Plan mode，直接调用 `$omp-setup` 或 `$omp-ideate`。工作流应当使用编号文本问题继续执行，而不是要求用户运行 `/plan`。Plan mode 仍然可以使用，并会在工具可用时提供结构化选择控件。
+在研究项目中启动新的 Codex 会话，不进入 Plan mode，直接调用 `$omp-setup` 或 `$omp-ideate`。工作流应使用编号文本问题继续执行，而不是要求运行 `/plan`。Plan mode 仍为可选模式，并会在工具可用时使用结构化选择控件。
 
 #### 旧行为仍然存在时执行全新安装
 
-在最新仓库目录中先运行卸载脚本，再重新运行安装脚本，随后重启 Codex。
+全新安装必须使用与现有安装相同的范围。
 
-macOS 或 Linux：
+全局安装，macOS 或 Linux：
 
 ```bash
-./scripts/uninstall-codex-plugin.sh
-./scripts/install-codex-plugin.sh
+./scripts/uninstall-codex-plugin.sh --scope global
+./scripts/install-codex-plugin.sh --scope global
 ```
 
-Windows PowerShell：
+项目级安装，macOS 或 Linux：
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-codex-plugin.ps1
-powershell -ExecutionPolicy Bypass -File .\scripts\install-codex-plugin.ps1
+```bash
+./scripts/uninstall-codex-plugin.sh --scope project --project-root /path/to/research-project
+./scripts/install-codex-plugin.sh --scope project --project-root /path/to/research-project
 ```
 
-本次更新不要求迁移已有研究项目的数据，原有 `.pipeline/` 状态保持兼容。如果全新安装后仍然出现旧错误，请确认已安装清单显示的版本为 `1.1.1` 或更高版本，并确认测试发生在新启动的 Codex 进程中。
+Windows 应运行对应的 `.ps1` 脚本并使用相同的范围参数。卸载一个范围不会删除检测到的另一个范围，安装和卸载操作均不会修改 `.pipeline/` 中的项目记忆。
 
 ---
 
@@ -394,6 +439,7 @@ my-research-project/
 
 ```bash
 npm run codex:plugin:check
+npm run codex:plugin:installer:test
 ```
 
 Claude Code 插件的缓存产物发生变化时，需要单独更新对应插件和 marketplace 的版本号。
@@ -402,16 +448,28 @@ Claude Code 插件的缓存产物发生变化时，需要单独更新对应插�
 
 ## 卸载
 
+卸载时应选择与安装时相同的范围。卸载程序只删除该范围内的插件文件和 marketplace 条目，不会删除 `.pipeline/` 或 `AGENTS.md`。
+
 ### Codex：macOS 和 Linux
 
 ```bash
-./scripts/uninstall-codex-plugin.sh
+# 全局/个人级范围
+./scripts/uninstall-codex-plugin.sh --scope global
+
+# 项目/仓库级范围
+./scripts/uninstall-codex-plugin.sh --scope project --project-root /path/to/research-project
 ```
+
+如需删除检测到的两个范围，可使用 `--scope all --project-root /path/to/research-project`。
 
 ### Codex：Windows PowerShell
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-codex-plugin.ps1
+# 全局/个人级范围
+powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-codex-plugin.ps1 --scope global
+
+# 项目/仓库级范围
+powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-codex-plugin.ps1 --scope project --project-root C:\path\to\research-project
 ```
 
 ### Claude Code 兼容插件

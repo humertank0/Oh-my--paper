@@ -1,13 +1,13 @@
 {
   "name": "oh-my-paper-codex",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Oh My Paper research harness for Codex with native slash commands, research agents, shared skills, hooks, and structured academic project memory.",
   "author": {
-    "name": "LigphiDonk",
-    "url": "https://github.com/LigphiDonk"
+    "name": "humertank0",
+    "url": "https://github.com/humertank0"
   },
-  "homepage": "https://github.com/LigphiDonk/Oh-my--paper",
-  "repository": "https://github.com/LigphiDonk/Oh-my--paper",
+  "homepage": "https://github.com/humertank0/Oh-my--paper",
+  "repository": "https://github.com/humertank0/Oh-my--paper",
   "license": "MIT",
   "keywords": [
     "research",
@@ -20,16 +20,16 @@
     "displayName": "Oh My Paper",
     "shortDescription": "Research pipeline for Codex projects",
     "longDescription": "Run literature surveys, ideation, experiments, and paper writing inside Codex with structured prompts, role-specific agents, and shared research skills.",
-    "developerName": "LigphiDonk",
+    "developerName": "humertank0",
     "category": "Productivity",
     "capabilities": [
       "Interactive",
       "Read",
       "Write"
     ],
-    "websiteURL": "https://github.com/LigphiDonk/Oh-my--paper",
-    "privacyPolicyURL": "https://github.com/LigphiDonk/Oh-my--paper",
-    "termsOfServiceURL": "https://github.com/LigphiDonk/Oh-my--paper",
+    "websiteURL": "https://github.com/humertank0/Oh-my--paper",
+    "privacyPolicyURL": "https://github.com/humertank0/Oh-my--paper",
+    "termsOfServiceURL": "https://github.com/humertank0/Oh-my--paper",
     "defaultPrompt": [
       "Set up a research project with Oh My Paper",
       "Run a literature survey for my paper topic",

@@ -11,6 +11,7 @@
     "skills:research:check": "node scripts/sync-research-skills.mjs check",
     "skills:research:report": "node scripts/sync-research-skills.mjs report",
     "codex:plugin:check": "node scripts/check-codex-plugin.mjs",
+    "codex:plugin:installer:test": "node scripts/test-codex-plugin-manager.mjs",
     "dev": "npm run sidecar:install && npm run sidecar:build && npm run sidecar:stage && vite --port 5173 --strictPort",
     "build": "npm run sidecar:install && npm run sidecar:build && npm run sidecar:stage && tsc -b && vite build",
     "tauri": "tauri",

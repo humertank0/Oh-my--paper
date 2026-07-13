@@ -30,9 +30,9 @@ The Codex integration is the primary supported interface. The repository also re
 
 ### Project origin and Codex adaptation
 
-This repository is forked from [LigphiDonk/Oh-my--paper](https://github.com/LigphiDonk/Oh-my--paper). The original project was developed primarily for Claude Code because the Codex CLI available at that time did not provide an equivalent integration model for discoverable workflow skills, structured interactive input, lifecycle hooks, and subagent-based delegation.
+This project originated as a fork of [LigphiDonk/Oh-my--paper](https://github.com/LigphiDonk/Oh-my--paper). The original implementation was developed primarily for Claude Code because the Codex CLI available at that time did not provide an equivalent integration model for discoverable workflow skills, structured interactive input, lifecycle hooks, and subagent-based delegation.
 
-Subsequent Codex releases introduced the capabilities required to implement these workflows natively, including plugin manifests, discoverable skills, `request_user_input` in Plan mode, lifecycle hooks, and native subagent support. This fork adapts the original research workflow to those interfaces and makes the Codex implementation the primary installation, usage, and verification target, while retaining the shared `.pipeline/` project-state format and Claude Code compatibility files.
+Subsequent Codex releases introduced the capabilities required to implement these workflows natively, including plugin manifests, discoverable skills, `request_user_input` in Plan mode, lifecycle hooks, and native subagent support. The maintained edition at [humertank0/Oh-my--paper](https://github.com/humertank0/Oh-my--paper) adapts the research workflow to those interfaces and is owned, distributed, and updated from that repository. It retains the shared `.pipeline/` project-state format and Claude Code compatibility files.
 
 ### Core capabilities
 
@@ -59,51 +59,81 @@ Remote experiment execution additionally requires SSH, rsync, and a configured r
 
 ## Installation
 
-### macOS and Linux
+Oh My Paper supports two Codex installation scopes. Select the scope according to where the workflows should be available.
+
+| Scope | Marketplace | Plugin files | Availability |
+|:---|:---|:---|:---|
+| Global/personal | `~/.agents/plugins/marketplace.json` | `~/plugins/oh-my-paper-codex` | Available to Codex across repositories |
+| Project/repository | `<project>/.agents/plugins/marketplace.json` | `<project>/plugins/oh-my-paper-codex` | Available only when Codex is opened in that repository or worktree |
+
+### Global installation
+
+This is the default and is appropriate when the workflows should be available in multiple research projects.
+
+macOS or Linux:
 
 ```bash
 git clone https://github.com/humertank0/Oh-my--paper.git /tmp/oh-my-paper
 cd /tmp/oh-my-paper
-./scripts/install-codex-plugin.sh
+./scripts/install-codex-plugin.sh --scope global
 ```
 
-### Windows PowerShell
+Windows PowerShell:
 
 ```powershell
 git clone https://github.com/humertank0/Oh-my--paper.git $env:TEMP\oh-my-paper
 Set-Location $env:TEMP\oh-my-paper
-powershell -ExecutionPolicy Bypass -File .\scripts\install-codex-plugin.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\install-codex-plugin.ps1 --scope global
 ```
 
-The installer copies a self-contained plugin to the local plugin directory, registers it in the local marketplace, and attempts to install and enable it through Codex. Restart Codex after installation.
+### Project installation
 
-To verify the repository and plugin manifest:
+Use project scope when the plugin should be registered only for a specific research repository. The target project directory must be supplied explicitly when the installer is run from a separate clone of Oh My Paper.
+
+macOS or Linux:
 
 ```bash
-codex plugin list
+git clone https://github.com/humertank0/Oh-my--paper.git /tmp/oh-my-paper
+cd /tmp/oh-my-paper
+./scripts/install-codex-plugin.sh --scope project --project-root /path/to/research-project
+```
+
+Windows PowerShell:
+
+```powershell
+git clone https://github.com/humertank0/Oh-my--paper.git $env:TEMP\oh-my-paper
+Set-Location $env:TEMP\oh-my-paper
+powershell -ExecutionPolicy Bypass -File .\scripts\install-codex-plugin.ps1 --scope project --project-root C:\path\to\research-project
+```
+
+The installer copies a self-contained plugin into the selected scope, writes or updates the corresponding marketplace entry, and attempts to install and enable the plugin through Codex. It does not create, remove, or modify `.pipeline/` or `AGENTS.md` in a research project. Restart Codex after installation.
+
+To validate the source bundle and inspect both installation scopes:
+
+```bash
 npm run codex:plugin:check
+node scripts/manage-codex-plugin.mjs status --scope all --project-root /path/to/research-project
 ```
 
 ### Upgrading an existing Codex installation
 
-The following procedure applies to users who installed an earlier Codex version of Oh My Paper, including plugin version `1.1.0` and earlier. A normal upgrade does not require uninstalling the existing plugin.
+The scope-aware updater is included in plugin version `1.2.0`. It detects an existing project installation, global installation, or both, and replaces the plugin in the same scope. Existing `.pipeline/` state remains compatible and requires no migration.
 
 #### 1. Close running Codex sessions
 
-Close all Codex processes before upgrading. An already-running process may retain the previous plugin instructions until it is restarted.
+Close all Codex processes before upgrading. A process that remains open may continue using instructions loaded from the previous plugin version.
 
-#### 2. Obtain the latest repository version
+#### 2. Obtain the current maintained repository
 
-If the original clone is still available:
+If an existing clone is available and its `origin` is `humertank0/Oh-my--paper`:
 
 ```bash
 cd /path/to/Oh-my--paper
-git remote get-url origin
 git fetch origin
 git pull --ff-only
 ```
 
-The remote should refer to `humertank0/Oh-my--paper`. If it still refers to the upstream `LigphiDonk/Oh-my--paper`, if the original clone is unavailable, or if local changes prevent a fast-forward pull, use a new temporary clone instead.
+If the clone is unavailable or cannot be updated with a fast-forward pull, create a new temporary clone.
 
 macOS or Linux:
 
@@ -121,67 +151,82 @@ git clone https://github.com/humertank0/Oh-my--paper.git $upgradeDir
 Set-Location $upgradeDir
 ```
 
-#### 3. Run the installer again
+#### 3. Identify the existing installation scope
+
+An installation is project-scoped when the research repository contains `.agents/plugins/marketplace.json` or `plugins/oh-my-paper-codex`. It is global when the corresponding files are under the user home directory. The status command reports both scopes and their installed versions:
+
+```bash
+node scripts/manage-codex-plugin.mjs status --scope all --project-root /path/to/research-project
+```
+
+Supplying `--project-root` is important when the updater clone and the research project are different directories.
+
+#### 4. Run the scope-aware updater
+
+For automatic detection, provide the research project path when a project-scoped installation may exist. If both project and global installations are detected, both are upgraded and each action is labeled with its scope.
 
 macOS or Linux:
 
 ```bash
-./scripts/install-codex-plugin.sh
+./scripts/update-codex-plugin.sh --project-root /path/to/research-project
 ```
 
 Windows PowerShell:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\install-codex-plugin.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\update-codex-plugin.ps1 --project-root C:\path\to\research-project
 ```
 
-The installer removes the previous files under `~/plugins/oh-my-paper-codex`, copies the current plugin, updates the local marketplace entry, and installs or enables the updated plugin through Codex. It does not modify `.pipeline/` or `AGENTS.md` in existing research projects.
+To upgrade only one known scope, select it explicitly:
 
-#### 4. Restart Codex
+```bash
+# Global/personal installation only
+./scripts/update-codex-plugin.sh --scope global
 
-Start a new Codex process after the installer completes. Do not use a session that was open during the upgrade.
+# Project/repository installation only
+./scripts/update-codex-plugin.sh --scope project --project-root /path/to/research-project
+```
 
-#### 5. Verify the installed version
+PowerShell accepts the same `--scope` and `--project-root` arguments through `update-codex-plugin.ps1`.
 
-macOS or Linux:
+The updater refuses to create a new installation when the selected scope is not already present. Use the installation commands above for a new scope.
+
+#### 5. Restart Codex
+
+Start a new Codex process after the updater completes. Do not continue using a session that was open during the upgrade.
+
+#### 6. Verify the installed scope and version
 
 ```bash
 codex plugin list
-node -p "require(require('node:path').join(require('node:os').homedir(), 'plugins/oh-my-paper-codex/.codex-plugin/plugin.json')).version"
+node scripts/manage-codex-plugin.mjs status --scope all --project-root /path/to/research-project
 ```
 
-Windows PowerShell:
+For this release, every upgraded scope should report `installedVersion` as `1.2.0`, `marketplaceHasEntry` as `true`, and `upgradeRequired` as `false`. The non-Plan-mode interaction fallback is present in version `1.1.1` and later.
 
-```powershell
-codex plugin list
-(Get-Content "$HOME\plugins\oh-my-paper-codex\.codex-plugin\plugin.json" | ConvertFrom-Json).version
-```
+#### 7. Verify workflow behavior
 
-The non-Plan-mode interaction fix is included in plugin version `1.1.1` and later.
+Open a new Codex session in the research project and invoke `$omp-setup` or `$omp-ideate` without entering Plan mode. The workflow should continue with numbered text questions instead of requiring `/plan`. Plan mode remains optional and uses structured selection controls when available.
 
-#### 6. Verify workflow behavior
+#### Clean reinstall if the previous behavior remains
 
-Open a new Codex session in a research project and invoke `$omp-setup` or `$omp-ideate` without first entering Plan mode. The workflow should continue with numbered text questions instead of requesting `/plan`. Plan mode remains optional and provides structured selection controls when available.
+A clean reinstall must use the same scope as the existing installation.
 
-#### Clean reinstall if the old behavior remains
-
-From the latest repository clone, run the uninstaller followed by the installer, then restart Codex.
-
-macOS or Linux:
+Global installation, macOS or Linux:
 
 ```bash
-./scripts/uninstall-codex-plugin.sh
-./scripts/install-codex-plugin.sh
+./scripts/uninstall-codex-plugin.sh --scope global
+./scripts/install-codex-plugin.sh --scope global
 ```
 
-Windows PowerShell:
+Project installation, macOS or Linux:
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-codex-plugin.ps1
-powershell -ExecutionPolicy Bypass -File .\scripts\install-codex-plugin.ps1
+```bash
+./scripts/uninstall-codex-plugin.sh --scope project --project-root /path/to/research-project
+./scripts/install-codex-plugin.sh --scope project --project-root /path/to/research-project
 ```
 
-Existing research projects do not require a data migration for this update. Their `.pipeline/` state remains compatible. If the previous error still appears after a clean reinstall, confirm that the installed manifest reports version `1.1.1` or later and that the test is running in a newly started Codex process.
+On Windows, run the corresponding `.ps1` scripts with the same scope arguments. Uninstalling one scope does not remove another detected scope, and neither operation modifies project memory under `.pipeline/`.
 
 ---
 
@@ -394,6 +439,7 @@ For Codex plugin changes, update `plugins/oh-my-paper-codex/.codex-plugin/plugin
 
 ```bash
 npm run codex:plugin:check
+npm run codex:plugin:installer:test
 ```
 
 Claude Code plugin and marketplace versions must be updated separately when their cached artifacts change.
@@ -402,16 +448,28 @@ Claude Code plugin and marketplace versions must be updated separately when thei
 
 ## Uninstallation
 
+Uninstall the same scope that was selected during installation. The uninstaller removes only the plugin files and marketplace entry for that scope; it does not remove `.pipeline/` or `AGENTS.md`.
+
 ### Codex on macOS and Linux
 
 ```bash
-./scripts/uninstall-codex-plugin.sh
+# Global/personal scope
+./scripts/uninstall-codex-plugin.sh --scope global
+
+# Project/repository scope
+./scripts/uninstall-codex-plugin.sh --scope project --project-root /path/to/research-project
 ```
+
+Use `--scope all --project-root /path/to/research-project` to remove both detected scopes.
 
 ### Codex on Windows PowerShell
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-codex-plugin.ps1
+# Global/personal scope
+powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-codex-plugin.ps1 --scope global
+
+# Project/repository scope
+powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-codex-plugin.ps1 --scope project --project-root C:\path\to\research-project
 ```
 
 ### Claude Code compatibility plugin

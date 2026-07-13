@@ -20,6 +20,11 @@ const requiredSkillRefs = {
 
 const manifest = JSON.parse(await readFile(path.join(plugin, ".codex-plugin", "plugin.json"), "utf8"));
 if (manifest.name !== "oh-my-paper-codex") throw new Error("Unexpected plugin name");
+if (manifest.version !== "1.2.0") throw new Error(`Unexpected plugin version: ${manifest.version}`);
+if (manifest.author?.name !== "humertank0") throw new Error("Unexpected plugin owner");
+if (manifest.repository !== "https://github.com/humertank0/Oh-my--paper") {
+  throw new Error(`Unexpected plugin repository: ${manifest.repository}`);
+}
 
 const commandFiles = (await readdir(path.join(plugin, "commands")))
   .filter((name) => name.endsWith(".md"))
