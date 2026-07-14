@@ -20,7 +20,7 @@ const requiredSkillRefs = {
 
 const manifest = JSON.parse(await readFile(path.join(plugin, ".codex-plugin", "plugin.json"), "utf8"));
 if (manifest.name !== "oh-my-paper-codex") throw new Error("Unexpected plugin name");
-if (manifest.version !== "1.2.0") throw new Error(`Unexpected plugin version: ${manifest.version}`);
+if (manifest.version !== "1.2.1") throw new Error(`Unexpected plugin version: ${manifest.version}`);
 if (manifest.author?.name !== "humertank0") throw new Error("Unexpected plugin owner");
 if (manifest.repository !== "https://github.com/humertank0/Oh-my--paper") {
   throw new Error(`Unexpected plugin repository: ${manifest.repository}`);
@@ -38,23 +38,34 @@ for (const name of expectedCommands) {
   if (!source.includes(`# $${name}`)) throw new Error(`${name} is missing its Codex skill-command heading`);
   if (source.includes("/omp-")) throw new Error(`${name} advertises unsupported /omp-* syntax`);
   if (source.includes("AskUserQuestion")) throw new Error(`${name} still references Claude AskUserQuestion`);
-  if (!source.includes("普通文本问题继续交互") || !source.includes("不要中止工作流")) {
-    throw new Error(`${name} command does not support non-Plan-mode interaction fallback`);
+  if (
+    !source.includes("始终在当前普通执行模式中完成整个工作流") ||
+    !source.includes("不要调用 `request_user_input`") ||
+    !source.includes("不要要求进入 Plan mode") ||
+    !source.includes("不要在确认后要求用户切回执行模式") ||
+    !source.includes("同一会话继续文件写入、命令运行或任务委派")
+  ) {
+    throw new Error(`${name} command does not keep interaction and execution in normal mode`);
   }
-  if (source.includes("严禁退化为普通文本问答") || source.includes("立即停止工作流")) {
-    throw new Error(`${name} command still requires Plan mode`);
+  if (source.includes("优先使用该工具") || source.includes("如果当前会话提供 `request_user_input`")) {
+    throw new Error(`${name} command still prefers Plan-mode interaction`);
   }
 }
 for (const name of expectedCommands) {
   const workflowSkill = await readFile(path.join(plugin, "skills", name, "SKILL.md"), "utf8");
   if (!workflowSkill.includes(`name: ${name}`)) throw new Error(`${name} workflow skill is missing its name`);
-  if (!workflowSkill.includes("request_user_input")) throw new Error(`${name} workflow skill is not interactive`);
   if (workflowSkill.includes("/omp-")) throw new Error(`${name} workflow skill advertises unsupported /omp-* syntax`);
-  if (!workflowSkill.includes("Plan mode") || !workflowSkill.includes("普通文本问题继续交互") || !workflowSkill.includes("不要中止工作流")) {
-    throw new Error(`${name} does not support non-Plan-mode interaction fallback`);
+  if (
+    !workflowSkill.includes("始终在当前普通执行模式中完成整个工作流") ||
+    !workflowSkill.includes("不要调用 `request_user_input`") ||
+    !workflowSkill.includes("不要要求进入 Plan mode") ||
+    !workflowSkill.includes("不要在确认后要求用户切回执行模式") ||
+    !workflowSkill.includes("同一会话继续文件写入、命令运行或任务委派")
+  ) {
+    throw new Error(`${name} does not keep interaction and execution in normal mode`);
   }
-  if (workflowSkill.includes("严禁退化为普通文本问答") || workflowSkill.includes("立即停止工作流")) {
-    throw new Error(`${name} still requires Plan mode`);
+  if (workflowSkill.includes("优先使用该工具") || workflowSkill.includes("如果当前会话提供 `request_user_input`")) {
+    throw new Error(`${name} still prefers Plan-mode interaction`);
   }
   for (const dependency of requiredSkillRefs[name] ?? []) {
     if (!workflowSkill.includes(dependency)) throw new Error(`${name} does not orchestrate ${dependency}`);

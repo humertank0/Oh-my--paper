@@ -32,7 +32,7 @@ Codex 集成是当前优先支持的使用入口。仓库同时保留原有 Clau
 
 本项目源自对 [LigphiDonk/Oh-my--paper](https://github.com/LigphiDonk/Oh-my--paper) 的 fork。原项目开发时，Codex CLI 尚未提供与 Claude Code 相当的集成能力，难以直接实现可发现的工作流技能、结构化交互、生命周期钩子以及基于子代理的任务委派，因此原实现主要面向 Claude Code 设计。
 
-随着 Codex 持续更新，插件清单、可发现技能、Plan mode 下的 `request_user_input`、生命周期钩子和原生子代理等能力已经能够支持此类工作流。当前由 [humertank0/Oh-my--paper](https://github.com/humertank0/Oh-my--paper) 维护、发布和提供更新，在保留 `.pipeline/` 项目状态格式及 Claude Code 兼容文件的基础上，将研究流程迁移到上述 Codex 接口，并将 Codex 作为主要的安装、使用和验证目标。
+随着 Codex 持续更新，插件清单、可发现技能、生命周期钩子和原生子代理等能力已经能够支持此类工作流。当前由 [humertank0/Oh-my--paper](https://github.com/humertank0/Oh-my--paper) 维护、发布和提供更新，在保留 `.pipeline/` 项目状态格式及 Claude Code 兼容文件的基础上，将研究流程迁移到上述 Codex 接口，并将 Codex 作为主要的安装、使用和验证目标。
 
 ### 主要能力
 
@@ -202,11 +202,11 @@ codex plugin list
 node scripts/manage-codex-plugin.mjs status --scope all --project-root /path/to/research-project
 ```
 
-对于当前版本，每个已升级范围的 `installedVersion` 应为 `1.2.0`，`marketplaceHasEntry` 应为 `true`，`upgradeRequired` 应为 `false`。普通模式交互回退功能包含在版本 `1.1.1` 及更高版本中。
+对于当前版本，每个已升级范围的 `installedVersion` 应为 `1.2.1`，`marketplaceHasEntry` 应为 `true`，`upgradeRequired` 应为 `false`。版本 `1.2.1` 及更高版本会强制在普通模式中连续完成交互和执行。
 
 #### 7. 验证工作流行为
 
-在研究项目中启动新的 Codex 会话，不进入 Plan mode，直接调用 `$omp-setup` 或 `$omp-ideate`。工作流应使用编号文本问题继续执行，而不是要求运行 `/plan`。Plan mode 仍为可选模式，并会在工具可用时使用结构化选择控件。
+在研究项目中以普通执行模式启动新的 Codex 会话，并直接调用 `$omp-setup` 或 `$omp-ideate`。工作流必须使用编号文本问题；收到回答后，应在同一模式中立即继续写入文件或执行命令。工作流不得进入 Plan mode，也不得要求用户向任一方向切换模式。
 
 #### 旧行为仍然存在时执行全新安装
 
@@ -240,7 +240,7 @@ $omp-setup
 
 `$omp-setup` 会询问研究主题和初始阶段，随后创建 `AGENTS.md` 与 `.pipeline/` 项目状态。初始化问题完成前不会创建该目录。
 
-Plan mode 不再是必需条件。当前会话提供 `request_user_input` 时，工作流使用结构化交互选项；在其他模式下，工作流会改用简短的编号文本问题继续执行，而不会中止并要求用户切换模式。
+Oh My Paper 明确不调用 `request_user_input`，也不使用 Plan mode。所有工作流均在普通执行模式中提出简短的编号文本问题；收到回答后，在同一会话中直接继续文件写入、命令执行或任务委派。这样可以避免为了确认进入 Plan mode，随后又在执行前切回普通模式。
 
 初始化完成后，可根据当前研究阶段选择相应工作流。例如：
 
@@ -417,7 +417,7 @@ my-research-project/
 | 能力 | Codex CLI | Claude Code |
 |:---|:---|:---|
 | 工作流入口 | `$omp-...` | `/omp:...` |
-| 交互方式 | Plan mode 下使用 `request_user_input`；其他模式使用编号文本问题 | `AskUserQuestion` |
+| 交互方式 | 普通执行模式中的编号文本问题 | `AskUserQuestion` |
 | 持久化项目状态 | `.pipeline/` | `.pipeline/` |
 | 当前发布优先级 | 主要支持 | 兼容支持 |
 

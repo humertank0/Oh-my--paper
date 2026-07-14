@@ -32,7 +32,7 @@ The Codex integration is the primary supported interface. The repository also re
 
 This project originated as a fork of [LigphiDonk/Oh-my--paper](https://github.com/LigphiDonk/Oh-my--paper). The original implementation was developed primarily for Claude Code because the Codex CLI available at that time did not provide an equivalent integration model for discoverable workflow skills, structured interactive input, lifecycle hooks, and subagent-based delegation.
 
-Subsequent Codex releases introduced the capabilities required to implement these workflows natively, including plugin manifests, discoverable skills, `request_user_input` in Plan mode, lifecycle hooks, and native subagent support. The maintained edition at [humertank0/Oh-my--paper](https://github.com/humertank0/Oh-my--paper) adapts the research workflow to those interfaces and is owned, distributed, and updated from that repository. It retains the shared `.pipeline/` project-state format and Claude Code compatibility files.
+Subsequent Codex releases introduced the capabilities required to implement these workflows natively, including plugin manifests, discoverable skills, lifecycle hooks, and native subagent support. The maintained edition at [humertank0/Oh-my--paper](https://github.com/humertank0/Oh-my--paper) adapts the research workflow to those interfaces and is owned, distributed, and updated from that repository. It retains the shared `.pipeline/` project-state format and Claude Code compatibility files.
 
 ### Core capabilities
 
@@ -202,11 +202,11 @@ codex plugin list
 node scripts/manage-codex-plugin.mjs status --scope all --project-root /path/to/research-project
 ```
 
-For this release, every upgraded scope should report `installedVersion` as `1.2.0`, `marketplaceHasEntry` as `true`, and `upgradeRequired` as `false`. The non-Plan-mode interaction fallback is present in version `1.1.1` and later.
+For this release, every upgraded scope should report `installedVersion` as `1.2.1`, `marketplaceHasEntry` as `true`, and `upgradeRequired` as `false`. Continuous interaction and execution in normal mode is enforced in version `1.2.1` and later.
 
 #### 7. Verify workflow behavior
 
-Open a new Codex session in the research project and invoke `$omp-setup` or `$omp-ideate` without entering Plan mode. The workflow should continue with numbered text questions instead of requiring `/plan`. Plan mode remains optional and uses structured selection controls when available.
+Open a new Codex session in normal execution mode and invoke `$omp-setup` or `$omp-ideate`. The workflow must use numbered text questions and, after receiving the answer, immediately continue with file writes or command execution in the same mode. It must not enter Plan mode or ask the user to switch modes in either direction.
 
 #### Clean reinstall if the previous behavior remains
 
@@ -240,7 +240,7 @@ $omp-setup
 
 `$omp-setup` requests the research topic and initial stage, then creates `AGENTS.md` and the `.pipeline/` project state. The directory is created only after the initialization questions have been completed.
 
-Plan mode is optional. When `request_user_input` is available, the workflow uses structured interactive options. In other modes, it continues with concise numbered text questions instead of stopping and requiring a mode change.
+Oh My Paper deliberately does not invoke `request_user_input` or use Plan mode. Every workflow asks concise numbered text questions in normal execution mode and, after receiving an answer, continues directly with file writes, command execution, or delegation in the same session. This avoids switching into Plan mode for confirmation and switching back before execution.
 
 After initialization, select the workflow appropriate to the current research stage. For example:
 
@@ -417,7 +417,7 @@ The repository retains the original Claude Code plugin and `/omp:...` commands. 
 | Capability | Codex CLI | Claude Code |
 |:---|:---|:---|
 | Workflow entry | `$omp-...` | `/omp:...` |
-| Interaction | `request_user_input` in Plan mode; numbered text questions otherwise | `AskUserQuestion` |
+| Interaction | Numbered text questions in normal execution mode | `AskUserQuestion` |
 | Persistent project state | `.pipeline/` | `.pipeline/` |
 | Current release priority | Primary | Compatibility |
 
