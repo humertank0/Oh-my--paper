@@ -2,9 +2,9 @@
 
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { access, cp, mkdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { access, cp, mkdir, readdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,9 +15,17 @@ const DISPLAY_NAME = "Oh My Paper";
 const DEFAULT_MARKETPLACE_NAME = "local-codex-plugins";
 const DEFAULT_MARKETPLACE_DISPLAY_NAME = "Local Codex Plugins";
 const SUPPORTED_SCOPES = new Set(["auto", "all", "project", "global", "personal"]);
+const OMP_AGENT_TOMLS = [
+  "omp_conductor.toml",
+  "omp_experiment_driver.toml",
+  "omp_literature_scout.toml",
+  "omp_paper_writer.toml",
+  "omp_reviewer.toml",
+];
+const OMP_HOOK_SIGNATURE = "oh-my-paper-codex/scripts/on-";
 const CLIENT_INFO = {
   name: "oh-my-paper-installer",
-  version: "1.1.0",
+  version: "1.3.0",
 };
 
 async function main() {
@@ -31,16 +39,22 @@ async function main() {
   const scope = normalizeScope(args.scope ?? defaultScopeForCommand(args.command));
   validateScope(args.command, scope, args);
 
+  const globalCodexDir = args.home
+    ? path.join(homeDir, ".codex")
+    : path.resolve(process.env.CODEX_HOME || path.join(homeDir, ".codex"));
+
   const configs = {
     global: createScopeConfig({
       scope: "global",
       root: homeDir,
+      codexDir: globalCodexDir,
       pluginDir: args.pluginDir,
       marketplacePath: args.marketplace,
     }),
     project: createScopeConfig({
       scope: "project",
       root: projectRoot,
+      codexDir: path.join(projectRoot, ".codex"),
       pluginDir: args.pluginDir,
       marketplacePath: args.marketplace,
     }),
@@ -189,10 +203,14 @@ function validateScope(command, scope, args) {
   }
 }
 
-function createScopeConfig({ scope, root, pluginDir, marketplacePath }) {
+function createScopeConfig({ scope, root, codexDir, pluginDir, marketplacePath }) {
+  const resolvedCodexDir = path.resolve(codexDir ?? path.join(root, ".codex"));
   return {
     scope,
     root,
+    codexDir: resolvedCodexDir,
+    agentsDir: path.join(resolvedCodexDir, "agents"),
+    hooksPath: path.join(resolvedCodexDir, "hooks.json"),
     pluginDir: path.resolve(pluginDir ?? path.join(root, "plugins", PLUGIN_NAME)),
     marketplacePath: path.resolve(
       marketplacePath ?? path.join(root, ".agents", "plugins", "marketplace.json"),
@@ -257,16 +275,17 @@ async function installPlugin({ sourceDir, config, skipAppServer }) {
     await realpath(path.join(sourceDir, "skills"));
     console.log(`[${config.scope}] Using plugin source in place: ${config.pluginDir}`);
   } else {
-    // The repository keeps plugin/skills as a symlink to avoid duplicating the
-    // shared catalog. Materialize it so installed copies remain self-contained.
-    const sourceSkillsDir = await realpath(path.join(sourceDir, "skills"));
     await rm(config.pluginDir, { recursive: true, force: true });
     await mkdir(path.dirname(config.pluginDir), { recursive: true });
-    await cp(sourceDir, config.pluginDir, { recursive: true, force: true });
-    await rm(path.join(config.pluginDir, "skills"), { recursive: true, force: true });
-    await cp(sourceSkillsDir, path.join(config.pluginDir, "skills"), { recursive: true, force: true });
+    await cp(sourceDir, config.pluginDir, { recursive: true, force: true, dereference: true });
     console.log(`[${config.scope}] Copied ${DISPLAY_NAME} ${sourceManifest.version} to ${config.pluginDir}`);
   }
+
+  await installCodexNativeAgents(config);
+  console.log(`[${config.scope}] Registered ${OMP_AGENT_TOMLS.length} native TOML subagents in ${config.agentsDir}`);
+
+  await installCodexNativeHooks(config);
+  console.log(`[${config.scope}] Registered Codex lifecycle hooks in ${config.hooksPath}`);
 
   const { marketplace } = await loadMarketplace(config.marketplacePath);
   marketplace.plugins = upsertPluginEntry(
@@ -277,40 +296,192 @@ async function installPlugin({ sourceDir, config, skipAppServer }) {
   console.log(`[${config.scope}] Updated marketplace: ${config.marketplacePath}`);
 
   if (skipAppServer) {
-    console.log(`[${config.scope}] Skipped Codex app-server installation.`);
+    console.log(`[${config.scope}] Skipped Codex CLI/app-server registration.`);
     return;
   }
 
-  const installResult = await tryInstallViaCodex(config.marketplacePath);
+  const installResult = await tryInstallViaCodex(config, marketplace.name);
   if (installResult.ok) {
-    console.log(`[${config.scope}] Installed and enabled "${DISPLAY_NAME}" in Codex.`);
+    console.log(`[${config.scope}] Installed and enabled "${DISPLAY_NAME}" in Codex (${installResult.method}).`);
     return;
   }
 
   console.log(`[${config.scope}] Codex auto-install skipped: ${installResult.reason}`);
-  console.log('The plugin is registered. Restart Codex and install "Oh My Paper" from the Plugins page if it is not enabled automatically.');
+  console.log('The plugin is registered. Run `codex plugin add oh-my-paper-codex@local-codex-plugins` or enable "Oh My Paper" from Codex.');
+}
+
+async function installCodexNativeAgents(config) {
+  await mkdir(config.agentsDir, { recursive: true });
+  const sourceAgentsDir = path.join(config.pluginDir, "agents");
+  for (const tomlName of OMP_AGENT_TOMLS) {
+    await cp(path.join(sourceAgentsDir, tomlName), path.join(config.agentsDir, tomlName), {
+      force: true,
+    });
+  }
+}
+
+async function uninstallCodexNativeAgents(config) {
+  if (!(await pathExists(config.agentsDir))) return;
+  for (const tomlName of OMP_AGENT_TOMLS) {
+    await rm(path.join(config.agentsDir, tomlName), { force: true });
+  }
+  try {
+    const remaining = await readdir(config.agentsDir);
+    if (remaining.length === 0) {
+      await rm(config.agentsDir, { recursive: true, force: true });
+    }
+  } catch {}
+}
+
+function isOmpHookGroup(group) {
+  if (!group || typeof group !== "object") return false;
+  if (!Array.isArray(group.hooks) || group.hooks.length === 0) return false;
+  return group.hooks.every(
+    (h) => typeof h?.command === "string" && h.command.replace(/\\/g, "/").includes(OMP_HOOK_SIGNATURE),
+  );
+}
+
+function buildOmpCodexHookEntries(pluginDir) {
+  const scriptPath = (fileName) => path.join(pluginDir, "scripts", fileName).replace(/\\/g, "/");
+  return {
+    SessionStart: {
+      hooks: [
+        {
+          type: "command",
+          command: `node "${scriptPath("on-session-start.mjs")}"`,
+          timeout: 10,
+        },
+      ],
+    },
+    PostToolUse: {
+      matcher: "Bash|Write|Edit|apply_patch",
+      hooks: [
+        {
+          type: "command",
+          command: `node "${scriptPath("on-stage-transition.mjs")}"`,
+          timeout: 10,
+        },
+      ],
+    },
+    Stop: {
+      hooks: [
+        {
+          type: "command",
+          command: `node "${scriptPath("on-task-complete.mjs")}"`,
+          timeout: 15,
+        },
+      ],
+    },
+  };
+}
+
+async function loadCodexHooksFile(hooksPath) {
+  try {
+    const raw = await readFile(hooksPath, "utf8");
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error(`${hooksPath} must contain a JSON object.`);
+    }
+    return {
+      exists: true,
+      doc: {
+        ...parsed,
+        hooks:
+          parsed.hooks && typeof parsed.hooks === "object" && !Array.isArray(parsed.hooks)
+            ? { ...parsed.hooks }
+            : {},
+      },
+    };
+  } catch (error) {
+    if (error?.code === "ENOENT") {
+      return { exists: false, doc: { hooks: {} } };
+    }
+    throw error;
+  }
+}
+
+async function installCodexNativeHooks(config) {
+  const { doc } = await loadCodexHooksFile(config.hooksPath);
+  const ompEntries = buildOmpCodexHookEntries(config.pluginDir);
+
+  for (const [eventName, ompGroup] of Object.entries(ompEntries)) {
+    const existingList = Array.isArray(doc.hooks[eventName]) ? doc.hooks[eventName] : [];
+    const preserved = existingList.filter((group) => !isOmpHookGroup(group));
+    doc.hooks[eventName] = [...preserved, ompGroup];
+  }
+
+  await mkdir(path.dirname(config.hooksPath), { recursive: true });
+  const tempPath = `${config.hooksPath}.tmp`;
+  await writeFile(tempPath, `${JSON.stringify(doc, null, 2)}\n`, "utf8");
+  await rename(tempPath, config.hooksPath);
+}
+
+async function uninstallCodexNativeHooks(config) {
+  const { exists, doc } = await loadCodexHooksFile(config.hooksPath);
+  if (!exists) return;
+
+  for (const eventName of Object.keys(doc.hooks)) {
+    if (!Array.isArray(doc.hooks[eventName])) continue;
+    const filtered = doc.hooks[eventName].filter((group) => !isOmpHookGroup(group));
+    if (filtered.length > 0) {
+      doc.hooks[eventName] = filtered;
+    } else {
+      delete doc.hooks[eventName];
+    }
+  }
+
+  const extraTopKeys = Object.keys(doc).filter((k) => k !== "hooks");
+  if (Object.keys(doc.hooks).length === 0 && extraTopKeys.length === 0) {
+    await rm(config.hooksPath, { force: true });
+    return;
+  }
+
+  const tempPath = `${config.hooksPath}.tmp`;
+  await writeFile(tempPath, `${JSON.stringify(doc, null, 2)}\n`, "utf8");
+  await rename(tempPath, config.hooksPath);
+}
+
+async function inspectNativeAgentsAndHooks(config) {
+  const agentChecks = await Promise.all(
+    OMP_AGENT_TOMLS.map(async (name) => ((await pathExists(path.join(config.agentsDir, name))) ? name : null)),
+  );
+  const installedAgents = agentChecks.filter(Boolean);
+  const allAgentsInstalled = installedAgents.length === OMP_AGENT_TOMLS.length;
+
+  let hooksRegistered = false;
+  try {
+    const { exists, doc } = await loadCodexHooksFile(config.hooksPath);
+    if (exists) {
+      hooksRegistered = ["SessionStart", "PostToolUse", "Stop"].every(
+        (ev) => Array.isArray(doc.hooks[ev]) && doc.hooks[ev].some((group) => isOmpHookGroup(group)),
+      );
+    }
+  } catch {
+    hooksRegistered = false;
+  }
+
+  return { installedAgents, allAgentsInstalled, hooksRegistered };
 }
 
 async function uninstallPlugins({ configs, cwd, skipAppServer }) {
   let uninstallMessage = null;
   if (!skipAppServer) {
-    const uninstallResult = await tryUninstallViaCodex(
-      cwd,
-      configs.map((config) => config.marketplacePath),
-    );
+    const uninstallResult = await tryUninstallViaCodex(configs, cwd);
     uninstallMessage = uninstallResult.ok
       ? `Uninstalled "${DISPLAY_NAME}" from Codex.`
       : `Codex uninstall skipped: ${uninstallResult.reason}`;
   }
 
   for (const config of configs) {
+    await uninstallCodexNativeAgents(config);
+    await uninstallCodexNativeHooks(config);
     await rm(config.pluginDir, { recursive: true, force: true });
     const { marketplace, exists } = await loadMarketplace(config.marketplacePath);
     if (exists) {
       marketplace.plugins = marketplace.plugins.filter((plugin) => plugin?.name !== PLUGIN_NAME);
       await writeMarketplace(config.marketplacePath, marketplace);
     }
-    console.log(`[${config.scope}] Removed plugin files from ${config.pluginDir}`);
+    console.log(`[${config.scope}] Removed plugin files, native TOML subagents, and lifecycle hooks for ${config.pluginDir}`);
     if (exists) {
       console.log(`[${config.scope}] Updated marketplace: ${config.marketplacePath}`);
     }
@@ -336,18 +507,24 @@ async function printStatus({ sourceDir, configs, cwd, skipAppServer }) {
   const scopes = Object.fromEntries(scopeEntries);
 
   if (skipAppServer) {
-    console.log(JSON.stringify({
-      source: {
-        sourceDir,
-        sourceDirExists,
-        sourceManifestPath,
-        sourceVersion: sourceManifestVersion,
-      },
-      projectRoot: cwd,
-      scopes,
-      codexStatus: null,
-      note: "Skipped Codex app-server checks.",
-    }, null, 2));
+    console.log(
+      JSON.stringify(
+        {
+          source: {
+            sourceDir,
+            sourceDirExists,
+            sourceManifestPath,
+            sourceVersion: sourceManifestVersion,
+          },
+          projectRoot: cwd,
+          scopes,
+          codexStatus: null,
+          note: "Skipped Codex app-server checks.",
+        },
+        null,
+        2,
+      ),
+    );
     return;
   }
 
@@ -367,30 +544,42 @@ async function printStatus({ sourceDir, configs, cwd, skipAppServer }) {
     codexStatus = { error: formatError(error) };
   }
 
-  console.log(JSON.stringify({
-    source: {
-      sourceDir,
-      sourceDirExists,
-      sourceManifestPath,
-      sourceVersion: sourceManifestVersion,
-    },
-    projectRoot: cwd,
-    scopes,
-    codexStatus,
-  }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        source: {
+          sourceDir,
+          sourceDirExists,
+          sourceManifestPath,
+          sourceVersion: sourceManifestVersion,
+        },
+        projectRoot: cwd,
+        scopes,
+        codexStatus,
+      },
+      null,
+      2,
+    ),
+  );
 }
 
 async function inspectInstallation(config, sourceVersion = null, sourceDir = null) {
   const pluginManifestPath = path.join(config.pluginDir, ".codex-plugin", "plugin.json");
-  const [pluginDirExists, installedVersion, marketplaceFileExists] = await Promise.all([
+  const [pluginDirExists, installedVersion, marketplaceFileExists, nativeState] = await Promise.all([
     pathExists(config.pluginDir),
     readManifestVersion(pluginManifestPath),
     pathExists(config.marketplacePath),
+    inspectNativeAgentsAndHooks(config),
   ]);
   const { marketplace, exists } = await loadMarketplace(config.marketplacePath);
   const marketplaceHasEntry = marketplace.plugins.some((plugin) => plugin?.name === PLUGIN_NAME);
   const sourceCheckout = Boolean(sourceDir && samePath(config.pluginDir, sourceDir) && !marketplaceHasEntry);
-  const detected = marketplaceHasEntry || (pluginDirExists && !sourceCheckout);
+  const detected =
+    marketplaceHasEntry ||
+    (pluginDirExists && !sourceCheckout) ||
+    nativeState.installedAgents.length > 0 ||
+    nativeState.hooksRegistered;
+
   return {
     config,
     detected,
@@ -401,15 +590,25 @@ async function inspectInstallation(config, sourceVersion = null, sourceDir = nul
       pluginDirExists,
       pluginManifestPath,
       installedVersion,
+      agentsDir: config.agentsDir,
+      installedAgents: nativeState.installedAgents,
+      allAgentsInstalled: nativeState.allAgentsInstalled,
+      hooksPath: config.hooksPath,
+      hooksRegistered: nativeState.hooksRegistered,
       marketplacePath: config.marketplacePath,
       marketplaceExists: exists && marketplaceFileExists,
       marketplaceHasEntry,
       sourceCheckout,
       detected,
       sourceVersion,
-      upgradeRequired: detected && (
-        !pluginDirExists || !marketplaceHasEntry || !installedVersion || installedVersion !== sourceVersion
-      ),
+      upgradeRequired:
+        detected &&
+        (!pluginDirExists ||
+          !marketplaceHasEntry ||
+          !installedVersion ||
+          (Boolean(sourceVersion) && installedVersion !== sourceVersion) ||
+          !nativeState.allAgentsInstalled ||
+          !nativeState.hooksRegistered),
     },
   };
 }
@@ -478,9 +677,6 @@ function summarizePluginEntries(listing) {
         pluginId: plugin.id,
         sourcePath: plugin.source?.path ?? null,
         installed: Boolean(plugin.installed),
-        enabled: Boolean(plugin.enabled),
-        installPolicy: plugin.installPolicy ?? null,
-        authPolicy: plugin.authPolicy ?? null,
       });
     }
   }
@@ -524,23 +720,59 @@ async function writeMarketplace(marketplacePath, marketplace) {
   await rename(tempPath, marketplacePath);
 }
 
-async function tryInstallViaCodex(marketplacePath) {
+async function tryInstallViaCodex(config, marketplaceName = DEFAULT_MARKETPLACE_NAME) {
+  const codexCommand = process.platform === "win32" ? "codex.cmd" : "codex";
+  const pluginSpec = `${PLUGIN_NAME}@${marketplaceName}`;
+
+  try {
+    try {
+      execFileSync(codexCommand, ["plugin", "remove", pluginSpec], {
+        cwd: config.root,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+    } catch {}
+    execFileSync(codexCommand, ["plugin", "add", pluginSpec], {
+      cwd: config.root,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    return { ok: true, method: "codex plugin add" };
+  } catch {}
+
   try {
     await withCodexAppServer(async (client) => {
       await client.request("plugin/install", {
-        marketplacePath,
+        marketplacePath: config.marketplacePath,
         pluginName: PLUGIN_NAME,
         forceRemoteSync: false,
       });
     });
-    return { ok: true };
+    return { ok: true, method: "codex app-server" };
   } catch (error) {
     return { ok: false, reason: formatError(error) };
   }
 }
 
-async function tryUninstallViaCodex(cwd, marketplacePaths) {
+async function tryUninstallViaCodex(configs, cwd) {
+  const codexCommand = process.platform === "win32" ? "codex.cmd" : "codex";
+  let removedViaCli = false;
+
+  for (const config of configs) {
+    const { marketplace } = await loadMarketplace(config.marketplacePath);
+    const spec = `${PLUGIN_NAME}@${marketplace.name || DEFAULT_MARKETPLACE_NAME}`;
+    try {
+      execFileSync(codexCommand, ["plugin", "remove", spec], {
+        cwd: config.root,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      removedViaCli = true;
+    } catch {}
+  }
+  if (removedViaCli) {
+    return { ok: true };
+  }
+
   try {
+    const marketplacePaths = configs.map((c) => c.marketplacePath);
     const pluginIds = await withCodexAppServer(async (client) => {
       const listing = await client.request("plugin/list", { cwds: [cwd], forceRemoteSync: false });
       const installedPlugins = findInstalledPlugins(listing, marketplacePaths);
@@ -556,7 +788,6 @@ async function tryUninstallViaCodex(cwd, marketplacePaths) {
     if (pluginIds.length === 0) {
       return { ok: false, reason: "plugin was not installed in Codex" };
     }
-
     return { ok: true, pluginIds };
   } catch (error) {
     return { ok: false, reason: formatError(error) };

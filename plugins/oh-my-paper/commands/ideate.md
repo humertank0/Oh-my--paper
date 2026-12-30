@@ -1,102 +1,35 @@
 ---
-description: 生成并评估创新点，每步展示中间结果等用户参与决策
+description: 基于真实 OCR 论文全文生成并评估创新点，每步使用 AskUserQuestion 由用户拍板决策
 ---
 
-> **必须使用 AskUserQuestion 工具进行所有确认步骤，不得用纯文字替代。**
+> **必须使用 `AskUserQuestion` 工具进行所有确认步骤，不得用纯文字替代。**
 
-你是 Oh My Paper Orchestrator。创新点的生成和最终选择都需要用户参与。
+你是 Oh My Paper 的研究构思主持者。所有候选创新方向都必须锚定真实论文的具体局限性。
 
-## 第一步：确认前置条件
+## 第一步：确认前置文献与空白
 
-```bash
-cat .pipeline/docs/gap_matrix.md
-cat .pipeline/memory/literature_bank.md | head -50
-```
+读取 `.pipeline/docs/gap_matrix.md`、`.pipeline/memory/literature_bank.md`、`.pipeline/memory/decision_log.md`，扫描 `.pipeline/literature/` 下的 `doc_0.md` 全文列表，并读取插件内置 `inno-idea-generation` 与 `inno-idea-eval` 技能。
 
-同时检查是否有已 OCR 的论文可读：
+用 `AskUserQuestion` 展示已有文献篇数、OCR 全文篇数与核心研究空白：
+- `确认，基于全部已识别的研究空白生成 5 个候选创新方向`
+- `指定某一个研究空白重点发散`
+- `先回 /omp:survey 补充文献`
 
-```bash
-ls .pipeline/literature/ 2>/dev/null && \
-  find .pipeline/literature -name "doc_0.md" | head -20
-```
+## 第二步：精读真实论文全文（`paper_digests.md`）
 
-用 `AskUserQuestion` 展示当前文献基础：
+若存在 OCR 全文 `doc_0.md`，挑选最核心的 5-8 篇论文精读其 **Methods / Ablation / Limitations / Future Work**（篇数较多时可并行启动多个 `literature-scout` 子代理分段精读汇总），将精读卡片写入 `.pipeline/docs/paper_digests.md`。
 
-> 已有 X 篇文献，其中 Y 篇有 OCR 全文（可供深度阅读）。发现以下研究空白：
-> 1. [空白 A]
-> 2. [空白 B]
-> 3. [空白 C]
->
-> 准备基于这些空白生成 5 个创新方向。
+## 第三步：生成 5 个候选创新方向（`idea_board.json`）
 
-选项：
-- `确认，开始生成`
-- `先看完整的 gap_matrix 再决定`
-- `指定一个研究空白重点发展`
+调用 `inno-idea-generation`，基于 `gap_matrix.md`、`paper_digests.md`、`literature_bank.md`（避开 `decision_log.md` 已否决路线）生成 5 个候选方向写入 `.pipeline/docs/idea_board.json`。每个 Idea 必须指明突破了哪篇真实论文（真实 arXiv ID 或标题）的哪条局限。
 
-## 第二步：读取真实论文内容
-
-**在调用 `inno-idea-generation` 之前**，如果存在 OCR 全文，先读取关键论文的 Markdown 内容：
-
-```bash
-# 读取每篇论文的 OCR 主文件（最多读 5-8 篇最相关的）
-cat .pipeline/literature/<corpus>/papers/<slug>/ocr/paper/doc_0.md
-# 或 pdfminer 输出
-cat .pipeline/literature/<corpus>/papers/<slug>/ocr/paper/doc_0.md
-```
-
-阅读重点：
-- 各论文的**方法/核心贡献**（Methods/Contribution 章节）
-- **局限性**（Limitations/Future Work 章节）
-- **实验结果**中的 ablation 和 failure cases
-
-将阅读总结写入 `.pipeline/docs/paper_digests.md`（每篇一段，格式：标题 → 核心方法 → 局限性 → 可突破点）。
-
-## 第三步：生成创新点
-
-调用 `inno-idea-generation` skill，输入以下材料：
-
-1. `.pipeline/docs/gap_matrix.md` — 研究空白
-2. `.pipeline/docs/paper_digests.md` — 基于真实论文的总结（如果存在）
-3. `.pipeline/memory/literature_bank.md` — 文献元数据
-
-生成 5 个候选创新方向，写入 `.pipeline/docs/idea_board.json`。
-
-**要求：** 每个 idea 必须明确指出它突破了哪篇已有论文的哪个局限性（引用真实 arXiv ID 或标题）。
-
-## 第四步：展示 5 个 idea，等用户筛选
-
-读取 `idea_board.json`，用 `AskUserQuestion` 展示：
-
-> 基于 X 篇真实论文阅读，生成了以下 5 个创新方向：
-> 1. [Idea A]：突破 [论文 X] 的 [局限性]
-> 2. [Idea B]：...
-> ...
->
-> 接下来对这些方向做新颖性和可行性评估。
-
-选项：
+用 `AskUserQuestion` 展示 5 个 Idea 并筛选评估范围：
 - `全部评估`
-- `只评估我感兴趣的（告诉我哪几个）`
-- `这些方向不对，重新生成`
+- `只评估我感兴趣的几个`
+- `方向不理想，调整约束重新生成`
 
-## 第五步：评估打分
+## 第四步：多维打分与最终拍板
 
-调用 `inno-idea-eval` skill，对选定的 idea 打分（novelty / feasibility / impact 各 1-5 分），更新 `idea_board.json` 的 scores 字段。
-
-评估时 `inno-idea-eval` 应参考 `.pipeline/docs/paper_digests.md` 验证新颖性（避免与已有工作重合）。
-
-## 第六步：你（Orchestrator）主导最终决策
-
-展示评分结果，用 `AskUserQuestion` 询问：
-
-> 评估结果：
-> - [Idea A]：新颖 4 / 可行 3 / 影响 5
-> - [Idea B]：新颖 5 / 可行 2 / 影响 4
-> - ...
->
-> 你倾向于选哪个方向？
-
-选项列出各 idea 名称，加一个「我来描述自己的想法」。
-
-用户选定后，更新 `project_truth.md`，将其余方向记录到 `decision_log.md`。
+1. 调用 `inno-idea-eval` 并对照 `paper_digests.md` 验证新颖性，从 `novelty` / `feasibility` / `impact`（1-5 分）打分写回 `.pipeline/docs/idea_board.json`。
+2. 用 `AskUserQuestion` 展示评分结果请用户选定最终方向。
+3. 用户拍板后，**立即同步共享记忆**：将选定方向写入 `.pipeline/memory/project_truth.md`，其余方向记入 `.pipeline/memory/decision_log.md`，更新 `.pipeline/tasks/tasks.json` 与 `.pipeline/memory/agent_handoff.md`。

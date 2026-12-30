@@ -1,7 +1,7 @@
 {
   "name": "oh-my-paper-codex",
-  "version": "1.2.1",
-  "description": "Oh My Paper research harness for Codex with native slash commands, research agents, shared skills, hooks, and structured academic project memory.",
+  "version": "1.3.0",
+  "description": "Native Oh My Paper research harness for Codex CLI with 9 $omp-* workflows, 5 TOML custom subagents (spawn_agent), request_user_input_async interaction, lifecycle hooks, and 3-CLI shared .pipeline/ memory.",
   "author": {
     "name": "humertank0",
     "url": "https://github.com/humertank0"
@@ -14,12 +14,13 @@
     "academic-writing",
     "literature-review",
     "paper-writing",
-    "codex"
+    "codex",
+    "subagents"
   ],
   "interface": {
     "displayName": "Oh My Paper",
-    "shortDescription": "Research pipeline for Codex projects",
-    "longDescription": "Run literature surveys, ideation, experiments, and paper writing inside Codex with structured prompts, role-specific agents, and shared research skills.",
+    "shortDescription": "Native research workflows & subagents for Codex",
+    "longDescription": "Run literature surveys, ideation, experiments, paper writing, and peer review natively inside Codex CLI with custom TOML subagents, structured prompts, lifecycle hooks, and shared .pipeline/ project memory compatible with Antigravity CLI and Claude Code.",
     "developerName": "humertank0",
     "category": "Productivity",
     "capabilities": [
@@ -31,9 +32,9 @@
     "privacyPolicyURL": "https://github.com/humertank0/Oh-my--paper",
     "termsOfServiceURL": "https://github.com/humertank0/Oh-my--paper",
     "defaultPrompt": [
-      "Set up a research project with Oh My Paper",
-      "Run a literature survey for my paper topic",
-      "Plan the next experiment for this project"
+      "Run $omp-setup to initialize a shared research project",
+      "Run $omp-plan to review current research progress",
+      "Run $omp-survey to search and download papers"
     ],
     "brandColor": "#2F6B5F",
     "composerIcon": "./assets/32x32.png",

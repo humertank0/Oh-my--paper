@@ -1,6 +1,6 @@
 ---
 id: research-paper-handoff
-name: Research Paper Handoff
+name: research-paper-handoff
 description: "Prepare structured handoffs between research execution and academic paper writing."
 version: 1.0.0
 stages: [publication, promotion]

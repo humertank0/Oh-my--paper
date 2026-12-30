@@ -1,5 +1,5 @@
 {
-  "description": "ViewerLeaf research harness hooks: session context injection and task completion tracking.",
+  "description": "Oh My Paper Claude Code hooks: inject shared .pipeline/ session context and synchronize research state.",
   "hooks": {
     "SessionStart": [
       {
@@ -12,6 +12,18 @@
         ]
       }
     ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/on-stage-transition.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
@@ -19,18 +31,6 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/on-task-complete.mjs\"",
             "timeout": 15
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/on-stage-transition.mjs\"",
-            "timeout": 10
           }
         ]
       }

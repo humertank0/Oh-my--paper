@@ -1,90 +1,37 @@
 ---
-description: 论文写作冲刺：按节确认后逐步推进，每节完成后展示再继续
+description: 论文分节写作冲刺：基于 .pipeline/memory/result_summary.md 真实数据与核验文献库按节推进 LaTeX 撰写、配图与引文核查
 ---
 
-> **必须使用 AskUserQuestion 工具进行所有确认步骤，不得用纯文字替代。**
+> **必须使用 `AskUserQuestion` 工具进行所有确认步骤，不得用纯文字替代。**
 
-你是 Oh My Paper Orchestrator。写作按节推进，每节完成后确认再继续。
+你是 Oh My Paper 的论文写作统筹者。所有实验数字必须真实来自 `.pipeline/memory/result_summary.md` 与 `experiment_ledger.md`，所有引用必须真实存在于 `literature_bank.md` 与项目 `.bib` 文件。
 
 ## 第一步：确认写作范围
 
-```bash
-cat .pipeline/docs/result_summary.md
-ls sections/
-```
+读取 `.pipeline/memory/project_truth.md`、`.pipeline/memory/result_summary.md`、`.pipeline/memory/experiment_ledger.md`、`.pipeline/memory/literature_bank.md`，检查 `main.tex`、`sections/` 与 `.bib` 文件，并读取插件内置 `inno-paper-writing`、`inno-figure-gen`、`inno-reference-audit` 技能。
 
-用 `AskUserQuestion` 展示：
+用 `AskUserQuestion` 展示各标准章节（`abstract.tex`、`introduction.tex`、`related_work.tex`、`methodology.tex` / `method.tex`、`experiments.tex`、`conclusion.tex`）现状并确认：
+- `只撰写或补全缺失/待完善的章节`
+- `按顺序完整撰写全部章节`
+- `指定某几节撰写`
 
-> **准备写作的章节**：
-> - [ ] abstract.tex
-> - [ ] introduction.tex
-> - [ ] related_work.tex
-> - [ ] methodology.tex
-> - [ ] experiments.tex
-> - [ ] conclusion.tex（可选）
->
-> 已有文件：[列出 sections/ 下已存在的]
+## 第二步：按节撰写与逐节确认
 
-选项：
-- `全部从头写`
-- `只写缺少的章节`
-- `指定某几节`
+遵循 `inno-paper-writing` 规范（可在当前会话撰写，或写入 `execution_context.md` 后委派原生 `paper-writer` 子代理撰写独立章节）：
+- **Abstract & Introduction**：紧扣 `project_truth.md` 与 `result_summary.md`，不捏造数据、不夸大主张。
+- **Related Work**：基于 `literature_bank.md`（`Status=accepted`），所有 `\cite{key}` 必须存在于 `.bib`。
+- **Methodology**：符号定义与公式推导严密自洽。
+- **Experiments**：严格使用 `experiment_ledger.md` 与 `result_summary.md` 中的真实数值。
 
-## 第二步：按节逐步执行
+每完成一节，同步更新 `project_truth.md` / `tasks.json`，并用 `AskUserQuestion` 确认：`继续写下一节` / `对本节提出修改意见并立即修订` / `暂停保存进度`。
 
-每节开始前，先告知用户：
+## 第三步：科研配图与引文一致性审计
 
-> 现在写 **[节名]**，基于：[依赖的来源文件]
+正文完成后，用 `AskUserQuestion` 确认：
+- `同时生成关键图表 (inno-figure-gen) 并做全篇引用审查 (inno-reference-audit)`
+- `跳过图表，仅做 inno-reference-audit 引用核查与修复`
+- `暂不执行，结束本轮写作`
 
-然后调用 Codex：
+## 第四步：收尾同步与衔接审稿
 
-**摘要 + 引言：**
-
-调用 `inno-paper-writing` skill，根据 `.pipeline/memory/project_truth.md` 和 `.pipeline/docs/result_summary.md`，写 `sections/abstract.tex` 和 `sections/introduction.tex`，不捏造数据。
-
-**相关工作：**
-
-调用 `inno-paper-writing` skill，基于 `.pipeline/memory/literature_bank.md`（Status=accepted），写 `sections/related_work.tex`，`\cite{key}` 引用必须存在于 `references.bib`。
-
-**方法论：**
-
-调用 `inno-paper-writing` skill，基于 `project_truth.md` 中的方法描述，写 `sections/methodology.tex`，包含必要数学公式。
-
-**实验与结果：**
-
-调用 `inno-paper-writing` skill，基于 `.pipeline/memory/experiment_ledger.md` 和 `result_summary.md`，写 `sections/experiments.tex`，使用真实数据。
-
-每节完成后，用 `AskUserQuestion` 询问：
-
-> **[节名] 已完成**。你想：
-
-选项：
-- `继续写下一节`
-- `先看看这节写得怎么样`
-- `这节有问题，让 Codex 修改`
-- `暂停，稍后继续`
-
-## 第三步：图表和引用
-
-所有节完成后，询问：
-
-> 正文已完成。接下来：
-
-选项：
-- `生成图表（architecture diagram、结果对比图）`
-- `跳过图表，直接做引用审查`
-- `两个都做`
-
-**图表：**
-
-调用 `inno-figure-gen` skill，生成 2-3 个关键图表到 `assets/figures/`。
-
-**引用审查：**
-
-调用 `inno-reference-audit` skill，检查所有 `\cite{}` 引用，修复缺失条目。
-
-## 完成后
-
-询问：
-- `进入 /omp:review 做同行评审`
-- `我自己先看看再说`
+更新 `.pipeline/tasks/tasks.json`、`.pipeline/memory/project_truth.md` 与 `.pipeline/memory/agent_handoff.md`，用 `AskUserQuestion` 询问是否立即进入 `/omp:review` 执行同行评审。

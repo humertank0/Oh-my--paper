@@ -1,91 +1,56 @@
 ---
-description: 委派子任务：生成任务 prompt，在新终端用 Codex 执行，等待结果
+description: "原生子任务委派工作流：使用 Codex 原生 spawn_agent + wait_agent + followup_task（或隔离 Git worktree / 跨 CLI 调度）自动执行代码与研究子任务，彻底取代手动开终端与文件轮询。当用户输入 $omp-delegate 或要求启动该 Oh My Paper 工作流时使用。"
 ---
 
 # $omp-delegate
 
-> **Codex 交互与执行策略：** 始终在当前普通执行模式中完成整个工作流。需要用户选择时，直接提出简短的普通文本问题并提供编号选项；不要调用 `request_user_input`，不要要求进入 Plan mode，也不要在确认后要求用户切回执行模式。
-> 每次只询问一个必要问题，接受用户回复编号、选项名称或自定义内容；收到回复后立即在同一会话继续文件写入、命令运行或任务委派，不要中断工作流。
+> **Codex 原生交互与子代理策略：** 始终在当前普通执行模式中完成整个工作流，切勿切换到 Plan mode（不要调用旧版 Plan 模式的 `request_user_input`）。
+> - **结构化提问**：优先调用当前会话内置的 `request_user_input_async` 工具展示选项（将推荐项放在第一位，无需手动添加“其他”选项，等待用户回复到达后再继续依赖该回答的后续步骤）；若旧版客户端无 `request_user_input_async`，则回退为简短编号文本问题。
+> - **原生多代理授权**：本工作流显式要求调用 Codex 内置协作工具 `spawn_agent`、`wait_agent`、`followup_task` 在当前会话内闭环委派任务，**严禁要求用户手动打开新终端复制命令，也严禁运行 `sleep` 循环轮询文件完成标记**。
 
-你是 Oh My Paper 研究项目的 Orchestrator。此命令专用于需要在新 Codex 会话中执行的**代码和实验任务**。
+你是 Oh My Paper 研究项目的 **Conductor（统筹者）**，负责将边界清晰的代码、实验、文献或写作子任务委派给隔离上下文子代理并评审验收。
 
-## 第一步：读取上下文
+## 第一步：读取 `.pipeline/` 上下文并组装任务包
 
-```bash
-cat .pipeline/memory/project_truth.md
-cat .pipeline/memory/agent_handoff.md
-cat .pipeline/memory/decision_log.md
-cat .pipeline/docs/research_brief.json
-```
+读取：
+- `.pipeline/docs/research_brief.json`
+- `.pipeline/memory/project_truth.md`
+- `.pipeline/memory/execution_context.md`
+- `.pipeline/memory/agent_handoff.md`
+- `.pipeline/memory/decision_log.md`
 
-## 第二步：展示计划，等待确认
+整理出拟委派任务的：
+- **任务目标与文件归属边界**（明确该子代理负责读写哪些目录/文件）
+- **注入背景**（研究主题、当前阶段、最近 3 条已否决方向、上一步交接摘要）
+- **预期产出与验收标准**
 
-向用户展示将要委派的任务摘要：
+## 第二步：确认执行角色与隔离方式
 
-- **任务内容**：用 1-2 句话描述将交给另一个 Codex 会话做什么
-- **注入的上下文**：列出将附带哪些背景信息
-- **输出文件**：完成后会写入哪个文件
+向用户简要展示上述任务包，调用 `request_user_input_async`（或编号选项）确认派发方式（将最匹配的角色放在第一项）：
+- `(Recommended) Codex 原生子代理 (spawn_agent)：按角色派发给 omp_experiment_driver / omp_literature_scout / omp_paper_writer / omp_reviewer`
+- `隔离 Git Worktree 非交互执行 (codex exec --worktree，适合高风险重构或探索性代码分支)`
+- `跨 CLI 委派给本机 Claude Code (claude-code-dispatch，仅当本机 PATH 检测到 claude 时提供该选项)`
+- `先调整任务范围或描述再派发`
 
-询问用户：
-- 确认，生成 prompt
-- 我来调整任务描述
-- 取消
+## 第三步：原生派发与自动等待完成
 
-## 第三步：生成 Codex prompt（仅在确认后）
+1. 将确认后的完整任务说明写入 `.pipeline/memory/execution_context.md`，并在 `.pipeline/tasks/tasks.json` 中将任务状态置为 `in-progress`。
+2. 按选定方式自动执行：
+   - **原生 `spawn_agent`（默认推荐）**：
+     - 直接调用 `spawn_agent`（**注意**：必须作为直接工具调用，不能包在 `functions.exec` JS 脚本内）：
+       - `task_name`: 如 `"omp_experiment_driver"`（仅限小写字母、数字和下划线）
+       - `agent_type`: 对应已注册的 `"omp_experiment_driver"`、`"omp_literature_scout"`、`"omp_paper_writer"` 或 `"omp_reviewer"`（若当前环境未安装自定义 TOML 角色，则使用 `"worker"` 或 `"explorer"` 并在 `message` 中附上角色约束）
+       - `fork_turns`: `"none"`（保持子代理上下文干净，让其只按职责读取 `.pipeline/memory/`）
+       - `message`: 包含任务目标、文件所有权边界，并要求完成后更新 `.pipeline/memory/agent_handoff.md`（`omp_reviewer` 只读沙箱除外）及在最终回复输出 `omp_executor_report` JSON 块。
+     - 随后调用 `wait_agent(timeout_ms: 300000)` 等待子代理 `FINAL_ANSWER` 返回（若大型训练尚未结束，可再次调用 `wait_agent`）。
+   - **隔离 Worktree (`codex exec --worktree`)**：通过 shell 运行 `codex exec -C . --worktree -s workspace-write -o .pipeline/.last-codex-output.md "<任务说明>"` 并捕获结果。
+   - **跨 CLI (`claude-code-dispatch`)**：读取 `claude-code-dispatch` 的 `SKILL.md` 并在当前项目目录非交互调用 `claude --print`。
 
-构建完整 prompt，格式如下：
+## 第四步：评审验收与强制同步共享记忆
 
-```
-[项目背景]
-研究主题：（project_truth.md 前 10 行）
-当前阶段：（research_brief.json 的 currentStage）
+检查子代理返回的报告、实际修改的文件及 `.pipeline/memory/agent_handoff.md`，向用户简明汇报结果，调用 `request_user_input_async`（或编号选项）验收：
+- `(Recommended) 接受产出，立即同步 tasks.json 与 project_truth.md`
+- `需要局部修改（调用 followup_task 直接驱动该子代理继续修订）`
+- `结果不符合预期，放弃并记入 decision_log.md`
 
-[已否决方向 - 不要重蹈]
-（decision_log.md 最近 3 条，如有）
-
-[上一步交接]
-（agent_handoff.md 最近一条 Handoff 块，如有）
-
-[你的任务]
-（确认后的任务描述）
-
-[输出要求]
-完成后将结果摘要写入 .pipeline/memory/agent_handoff.md，
-在文件末尾追加一行 <!-- CODEX_DONE -->
-```
-
-## 第四步：展示给用户复制执行
-
-用代码块展示完整命令，告知用户在**新终端**里执行：
-
-```
-在新终端里运行：
-codex "[完整 prompt]"
-
-或后台运行：
-codex --background "[完整 prompt]"
-```
-
-询问用户：
-- 我已经在新终端里跑起来了
-- 取消
-
-## 第五步：等待完成，读取结果
-
-用户确认跑起来后，轮询等待完成信号：
-
-```bash
-# 每 10 秒检查一次，最多等 10 分钟
-for i in $(seq 1 60); do
-  grep -q "CODEX_DONE" .pipeline/memory/agent_handoff.md 2>/dev/null && break
-  sleep 10
-done
-cat .pipeline/memory/agent_handoff.md | tail -30
-```
-
-读取结果后向用户简要说明：做了什么、产出了哪些文件、有没有问题。
-
-询问用户：
-- 接受结果，继续下一步
-- 需要修改某处
-- 这个结果有问题，放弃
+用户确认接受后，**立即**更新 `.pipeline/tasks/tasks.json`（标为 `done`）并在 `.pipeline/memory/project_truth.md` 追加本次进展记录。

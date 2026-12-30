@@ -1,0 +1,30 @@
+{
+  "omp-lifecycle": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./scripts/on-session-start.mjs",
+        "timeout": 10
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./scripts/on-stage-transition.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./scripts/on-stop.mjs",
+        "timeout": 10
+      }
+    ]
+  }
+}

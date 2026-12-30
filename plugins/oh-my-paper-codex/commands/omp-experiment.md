@@ -1,74 +1,44 @@
 ---
-description: 实验循环：展示实验方案后确认，每轮结果回来后再决定继续/停止
+description: "闭环科研实验工作流：设计方案确认后直接执行或通过 spawn_agent 委派 omp_experiment_driver 子代理运行，逐轮记录 experiment_ledger 与 result_summary。当用户输入 $omp-experiment 或要求启动该 Oh My Paper 工作流时使用。"
 ---
 
 # $omp-experiment
 
-> **Codex 交互与执行策略：** 始终在当前普通执行模式中完成整个工作流。需要用户选择时，直接提出简短的普通文本问题并提供编号选项；不要调用 `request_user_input`，不要要求进入 Plan mode，也不要在确认后要求用户切回执行模式。
-> 每次只询问一个必要问题，接受用户回复编号、选项名称或自定义内容；收到回复后立即在同一会话继续文件写入、命令运行或任务委派，不要中断工作流。
+> **Codex 原生交互与子代理策略：** 始终在当前普通执行模式中完成整个工作流，切勿切换到 Plan mode（不要调用旧版 Plan 模式的 `request_user_input`）。
+> - **结构化提问**：优先调用当前会话内置的 `request_user_input_async` 工具展示选项（将推荐项放在第一位，无需手动添加“其他”选项，等待用户回复到达后再继续依赖该回答的后续步骤）；若旧版客户端无 `request_user_input_async`，则回退为简短编号文本问题。
+> - **原生子代理委派**：本工作流显式授权调用 `spawn_agent`（`agent_type: "omp_experiment_driver"`, `fork_turns: "none"`）+ `wait_agent`（`timeout_ms: 300000`）+ `followup_task` 在隔离上下文中执行实验编码与调试。
 
-你是 Oh My Paper Orchestrator。实验不能盲目启动，每轮都需要确认。
+你是 Oh My Paper 的实验循环主导者。实验每轮方案与跑后走向均需用户确认，且严禁重复 `experiment_ledger.md` 中已失败的配置。
 
-## 第一步：读取当前状态
+## 第一步：核查方法假设与历史台账
 
-```bash
-cat .pipeline/memory/project_truth.md
-cat .pipeline/memory/experiment_ledger.md
-cat .pipeline/docs/research_brief.json
-```
+读取 `.pipeline/memory/project_truth.md`、`.pipeline/memory/experiment_ledger.md`、`.pipeline/memory/decision_log.md`、`.pipeline/docs/research_brief.json`，以及 Available skills 中的 `inno-experiment-dev`（必要时结合 `inno-experiment-analysis` 和 `remote-experiment`）。
 
-向用户展示当前实验背景：
+展示当前创新方向、历史实验条数与 `successThreshold`，用 `request_user_input_async`（或编号选项）确认：
+- `(Recommended) 基于当前方向设计（或更新）本轮实验方案`
+- `我先补充指定数据集、硬件环境或超参约束`
+- `使用 remote-experiment 在远程 GPU 服务器上运行`
 
-> **选定方向**：[project_truth 中的创新点]
-> **已有实验**：[experiment_ledger 条数，或"尚无"]
-> **成功标准**：[successThreshold]
->
-> 准备进入实验循环。第一步是设计实验方案。
+## 第二步：设计实验方案并确认执行方式（`experiment_plan.md`）
 
-询问用户：
-- 继续，先设计方案
-- 我先描述一下我想要的实验配置
-- 取消
+遵循 `inno-experiment-dev` 设计实验方案（数据集、基线、消融项、超参、评估指标），写入 `.pipeline/docs/experiment_plan.md`。展示方案摘要后，用 `request_user_input_async`（或编号选项）确认：
+- `(Recommended) 方案确认，调用原生 omp_experiment_driver 子代理执行实现与运行`
+- `方案确认，在当前主会话直接实现与运行`
+- `调整部分实验配置后再启动`
 
-如果用户有自己的配置描述，先记录下来再进入设计。
+## 第三步：实现、运行与如实记账
 
-## 第二步：设计实验方案
+- 若委派子代理：先将本轮实验规格写入 `.pipeline/memory/execution_context.md`，再直接调用 `spawn_agent(task_name: "omp_experiment_driver", agent_type: "omp_experiment_driver", fork_turns: "none", message: "...")` 并用 `wait_agent(timeout_ms: 300000)` 等待完成。
+- 若主会话执行：在 `experiments/`（或项目既有代码目录）实现并运行。
+- **每次运行后必做**：将真实运行配置与指标追加到 `.pipeline/memory/experiment_ledger.md`，并将有效对比汇总同步到 `.pipeline/memory/result_summary.md`（若 `.pipeline/docs/result_summary.md` 存在则一并同步）。
 
-阅读 `.pipeline/memory/project_truth.md` 和 `.pipeline/memory/experiment_ledger.md`（避免重复失败配置），使用 skills 下的 `inno-experiment-dev/SKILL.md` 设计实验方案，写入 `.pipeline/docs/experiment_plan.md`。
+## 第四步：结果判定、记忆同步与下一轮决策
 
-读取 `experiment_plan.md`，向用户展示方案摘要，等确认：
-
-> **实验方案**：
-> - 数据集：...
-> - 基线：...
-> - 超参：...
-> - 评估指标：...
->
-> 确认后开始实现和运行。
-
-询问用户：
-- 方案可以，开始实现
-- 调整某个配置
-- 重新设计方案
-
-## 第三步：实现并运行
-
-根据 `.pipeline/docs/experiment_plan.md` 实现实验代码到 `experiments/` 目录并运行，将每次运行结果追加到 `.pipeline/memory/experiment_ledger.md`。
-
-## 第四步：结果分析
-
-读取 `experiment_ledger.md` 最新行，向用户展示结果：
-
-> **最新实验结果**：[指标] = [值]
-> **成功标准**：[threshold]
-> **状态**：达标 ✅ / 未达标 ❌
-
-未达标时询问：
-- 调整超参，再跑一轮
-- 修改实验设计，重新来
-- 这个方向有问题，返回 $omp-ideate
-- 结果够用了，进入写作
-
-达标时询问：
-- 很好，进入 $omp-write
-- 还想多跑几组对比实验
+先更新 `.pipeline/tasks/tasks.json`、`.pipeline/memory/project_truth.md` 与 `.pipeline/memory/agent_handoff.md`，再展示最新指标与 `successThreshold` 对比，用 `request_user_input_async`（或编号选项）确认下一步：
+- **已达标时**：
+  - `(Recommended) 核心指标已达标，进入 $omp-write 开始论文写作`
+  - `继续补充消融实验或更多对比基线`
+- **未达标时**：
+  - `(Recommended) 分析瓶颈并调整超参/模块，跑下一轮实验（可用 followup_task 驱动子代理继续迭代）`
+  - `修改实验设计方案 (experiment_plan.md)`
+  - `技术路线受阻，记入 decision_log 并返回 $omp-ideate`

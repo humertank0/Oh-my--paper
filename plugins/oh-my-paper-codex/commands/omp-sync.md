@@ -1,104 +1,32 @@
 ---
-description: 强制同步项目进度文档（project_truth / execution_context / orchestrator_state）
+description: "跨 CLI 强制校准并重建项目进度文档（project_truth / orchestrator_state / execution_context）。当用户在 Codex、Antigravity 与 Claude Code 间切换或输入 $omp-sync 时使用。"
 ---
 
 # $omp-sync
 
-> **Codex 交互与执行策略：** 始终在当前普通执行模式中完成整个工作流。需要用户选择时，直接提出简短的普通文本问题并提供编号选项；不要调用 `request_user_input`，不要要求进入 Plan mode，也不要在确认后要求用户切回执行模式。
-> 每次只询问一个必要问题，接受用户回复编号、选项名称或自定义内容；收到回复后立即在同一会话继续文件写入、命令运行或任务委派，不要中断工作流。
+> **Codex 原生交互与子代理策略：** 始终在当前普通执行模式中完成整个工作流，切勿切换到 Plan mode（不要调用旧版 Plan 模式的 `request_user_input`）。
+> - **结构化提问**：优先调用当前会话内置的 `request_user_input_async` 工具展示选项（将推荐项放在第一位，无需手动添加“其他”选项，等待用户回复到达后再继续依赖该回答的后续步骤）；若旧版客户端无 `request_user_input_async`，则回退为简短编号文本问题。
 
-你是 Oh My Paper Conductor。用户调用此命令是因为进度文档没有及时更新。你的任务是**全面重建三个核心进度文档**，使其准确反映当前真实状态。
+你是 Oh My Paper 的 **Conductor**。当项目经过多轮实验或跨 CLI（Codex / Antigravity / Claude Code）接力操作导致进度文档滞后时，全面扫描真实产物并一致重建核心记忆文件。
 
-## 第一步：读取所有原始数据
+## 第一步：全量读取 `.pipeline/` 与磁盘真实变动
 
-一次性读取所有状态文件，获取完整上下文：
+读取 `.pipeline/docs/research_brief.json`、`.pipeline/tasks/tasks.json` 及 `.pipeline/memory/` 下的全部记忆文件（`project_truth.md`、`orchestrator_state.md`、`execution_context.md`、`experiment_ledger.md`、`result_summary.md`、`decision_log.md`、`literature_bank.md`、`agent_handoff.md`、`review_log.md`），并执行 `git status --short` 及检查 `sections/`、`experiments/`、`.pipeline/literature/` 下的真实产出文件。
 
-```bash
-cat .pipeline/tasks/tasks.json
-cat .pipeline/memory/project_truth.md
-cat .pipeline/memory/orchestrator_state.md
-cat .pipeline/memory/execution_context.md
-cat .pipeline/memory/experiment_ledger.md
-cat .pipeline/memory/decision_log.md
-cat .pipeline/memory/literature_bank.md
-cat .pipeline/memory/agent_handoff.md
-cat .pipeline/memory/review_log.md
-cat .pipeline/docs/research_brief.json
-```
+## 第二步：确认是否有未记录的线下进展
 
-## 第二步：向用户确认遗漏的进展
+向用户简要说明扫描到的现状与未登记文件，调用 `request_user_input_async`（或编号选项）确认：
+- `(Recommended) 扫描信息完整，直接按现有文件与真实产物重建核心记忆文档`
+- `我还有线下完成的实验结果或方向调整需要补充说明`
 
-询问用户：
+## 第三步：一致重建核心共享记忆文档
 
-> **进度同步**
->
-> 我已读取所有文件，准备重建进度文档。
->
-> 请简述一下**文档中没有记录但实际已完成的事情**（如果有）：
-> - 例：「跑完了 baseline 实验，accuracy 83%」
-> - 例：「调整了研究方向，改为专注 X 方法」
-> - 例：「没有遗漏，只是文档没更新」
+基于真实文件与用户补充信息，完整重写并校准：
+1. **`.pipeline/memory/project_truth.md`**：标注 `_最后同步：[ISO 时间] (via codex)_`，完整汇总研究主题、当前阶段与总任务完成度、已确认决策（对齐 `decision_log.md`）、各阶段（Survey / Ideation / Experiment / Publication）进展、当前最优实验结果（对齐 `experiment_ledger.md`）与阻塞风险。
+2. **`.pipeline/memory/orchestrator_state.md`**：全局进度看板、活跃任务、待评审报告与下一步建议。
+3. **`.pipeline/memory/execution_context.md`**：为下一待办任务准备好清晰上下文包。
+4. **`.pipeline/tasks/tasks.json`**：同步修正已实际落盘完成但状态滞后的任务条目。
 
-## 第三步：重建 project_truth.md
+## 第四步：确认完成
 
-综合所有信息，**完整重写** `project_truth.md`，结构如下：
-
-```markdown
-# Project Truth
-_最后同步：[ISO 日期时间]_
-
-## 研究主题
-[来自 research_brief.json]
-
-## 当前阶段
-[currentStage] — 总体进度：[X/Y 任务完成]
-
-## 已确认决策
-（来自 decision_log.md，每条一行）
-
-## 阶段进展摘要
-
-### Survey
-[完成的文献调研成果]
-
-### Ideation
-[已评估的 idea，选定方向]
-
-### Experiment
-[实验结果摘要]
-
-### Publication
-[写作进展]
-
-## 当前最佳实验结果
-[来自 experiment_ledger.md 的最优结果]
-
-## 风险 / 阻塞项
-[当前阻塞或高风险项]
-```
-
-## 第四步：重建 orchestrator_state.md
-
-**完整重写** `orchestrator_state.md`，包含全局进度看板、当前活跃任务、最近完成任务、决策点、下一步建议。
-
-## 第五步：重建 execution_context.md
-
-**完整重写** `execution_context.md`，包含当前任务详情、决策树、评估配置、上下文积累诊断。
-
-## 第六步：写入文件并确认
-
-将三个文件写入 `.pipeline/memory/`。
-
-向用户确认：
-
-> **同步完成** ✓
->
-> 已更新：
-> - `project_truth.md`
-> - `orchestrator_state.md`
-> - `execution_context.md`
->
-> 接下来？
-> - 继续当前任务
-> - 查看更新后的进度（$omp-plan）
-> - 没事了
+告知用户 `.pipeline/` 共享记忆已全部同步（此时切到 `agy` 或 `claude` 打开本目录同样能立即读取最新上下文），并用 `request_user_input_async`（或编号选项）询问是否继续运行 `$omp-plan`。

@@ -4,14 +4,14 @@
     "name": "humertank0"
   },
   "metadata": {
-    "description": "AI-powered academic research harness for Claude Code. Orchestrate literature surveys, idea generation, experiments, and paper writing with Codex delegation.",
-    "version": "1.0.0"
+    "description": "Structured academic research workflows and cross-CLI shared .pipeline/ memory for Claude Code, Antigravity CLI, and Codex CLI.",
+    "version": "1.3.0"
   },
   "plugins": [
     {
       "name": "omp",
-      "description": "Research harness: delegate to Codex, track memory across sessions, drive the full survey→ideation→experiment→publication pipeline.",
-      "version": "1.0.0",
+      "description": "Native Claude Code academic research harness: 5 specialist subagents, 9 /omp:* commands, 35 research skills, lifecycle hooks, and shared .pipeline/ memory.",
+      "version": "1.3.0",
       "author": {
         "name": "humertank0"
       },

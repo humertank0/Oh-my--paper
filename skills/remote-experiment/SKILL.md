@@ -1,6 +1,6 @@
 ---
 id: remote-experiment
-name: Remote Experiment Execution
+name: remote-experiment
 version: 2.0.0
 stages: []
 tools: [bash, read_file, write_file]

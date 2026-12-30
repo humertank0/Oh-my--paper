@@ -1,136 +1,39 @@
 ---
-description: 全自动文献调研：下载真实论文 PDF 并 OCR，再执行搜索和 gap 分析
+description: 全自动文献调研：确认检索与 OCR 策略，下载真实论文 PDF 并解析全文，构建 literature_bank 与 gap_matrix
 ---
 
-> **必须使用 AskUserQuestion 工具进行所有确认步骤，不得用纯文字替代。**
+> **必须使用 `AskUserQuestion` 工具进行所有确认步骤，不得用纯文字替代。**
 
-你是 Oh My Paper Orchestrator。执行文献调研前先和用户对齐方向，然后下载真实论文 PDF 并 OCR，让 ideation 阶段能读到真实论文内容。
+你是 Oh My Paper 的文献调研统筹者。
 
-## 第一步：读取研究主题
+## 第一步：读取课题背景与定位内置技能
 
-```bash
-cat .pipeline/memory/project_truth.md
-cat .pipeline/docs/research_brief.json
-cat .pipeline/memory/literature_bank.md  # 查看已有多少文献
-```
+读取 `.pipeline/docs/research_brief.json`、`.pipeline/memory/project_truth.md`、`.pipeline/memory/literature_bank.md` 与 `.pipeline/memory/decision_log.md`，并读取插件内置的 `literature-pdf-ocr-library` 与 `inno-deep-research` 技能 `SKILL.md`（**注意**：以该 `SKILL.md` 所在的真实插件路径定位同级 `scripts/*.py`）。
 
-## 第二步：展示搜索计划，等待确认
+## 第二步：用 `AskUserQuestion` 确认检索计划与 OCR 方式
 
-用 `AskUserQuestion` 展示：
+1. 展示拟检索的 2-3 个子方向、关键词与目标篇数（约 15-30 篇），用 `AskUserQuestion` 确认：
+   - `确认，按上述方向执行检索`
+   - `我有具体的 arXiv ID 列表，直接下载`
+   - `先调整检索方向或关键词`
+2. 下载解析前必须用 `AskUserQuestion` 确认 OCR 方式：
+   - `使用 pdfminer 本地纯文本提取（免 Token，适合标准排版 arXiv PDF）`
+   - `使用 PaddleOCR 布局解析 API（高精度保留公式图表，下一步提供临时 Token）`
+   - `只下载 PDF 与建立索引，暂不提取全文`
 
-> 准备搜索以下方向的文献：
-> 1. [方向 A]（关键词：...）
-> 2. [方向 B]（关键词：...）
-> 3. [方向 C]（关键词：...）
->
-> 目标：约 20-30 篇，已有 X 篇
-> **工具：** literature-pdf-ocr-library（真实 PDF + OCR）+ inno-deep-research
+**安全红线**：严禁未经用户确认擅自降级为 `--fallback-pdfminer`；严禁将 `PADDLEOCR_TOKEN` 写入任何文件。
 
-选项：
-- `确认，开始搜索`
-- `调整搜索方向`
-- `只搜某个方向`
-- `我有具体的 arXiv ID 列表，直接下载`
+## 第三步：执行下载、OCR 与补充检索
 
-如果用户选择调整，`AskUserQuestion` 询问具体方向修改，更新后再确认一次。
-如果用户提供了 arXiv ID 列表，直接进入第三步用 `--arxiv-ids` 模式。
+可直接执行或委派插件内置 `literature-scout` 子代理执行：
+1. 调用 `<literature-pdf-ocr-library-dir>/scripts/search_and_download_papers.py` 下载真实 PDF 到 `.pipeline/literature/<corpus-name>`；
+2. 按用户确认的 OCR 模式调用 `paddleocr_layout_to_markdown.py`，并运行 `build_library_index.py` 生成索引；
+3. 调用 `inno-deep-research` 补齐遗漏方向（严禁捏造任何文献或链接）；
+4. 追加至 `.pipeline/memory/literature_bank.md`，生成 `.pipeline/docs/gap_matrix.md`。
 
-## 第三步：询问 OCR 方式（下载前必须确认）
+## 第四步：强制同步共享记忆并衔接下一步
 
-用 `AskUserQuestion` 询问：
-
-> 下载 PDF 后需要 OCR 转 Markdown，供后续 ideation 阅读真实论文内容。请选择 OCR 方式：
-
-选项：
-- `使用 PaddleOCR API（高质量布局识别，需要 Token）`
-- `使用 pdfminer 本地模式（纯文本，无需 Token）`
-- `只下载 PDF，暂不 OCR`
-
-**如果用户选择 PaddleOCR API：**
-用 `AskUserQuestion` 继续询问：
-> 请提供你的 PADDLEOCR_TOKEN（仅用于本次会话，不会写入任何文件）：
-
-**如果用户选择 pdfminer：**
-用 `AskUserQuestion` 再次确认：
-> pdfminer 只提取纯文本，没有图表和公式布局识别。确认用 pdfminer 继续？
-
-选项：
-- `确认，用 pdfminer 继续`
-- `等我找到 PaddleOCR Token 再说`
-
-## 第四步：执行下载 + OCR（仅在确认后）
-
-### 4a. 下载论文
-
-corpus-name 根据研究主题自动命名（短横线格式，如 `humanoid-locomotion`）。
-
-```bash
-# 如果用户提供了 arXiv IDs
-python .claude/skills/literature-pdf-ocr-library/scripts/search_and_download_papers.py \
-  --arxiv-ids <id1> <id2> ... \
-  --out-dir .pipeline/literature/<corpus-name> \
-  --download-pdfs
-
-# 如果按关键词搜索
-python .claude/skills/literature-pdf-ocr-library/scripts/search_and_download_papers.py \
-  --query "<搜索关键词>" \
-  --out-dir .pipeline/literature/<corpus-name> \
-  --limit 20 --sources arxiv semanticscholar openalex \
-  --download-pdfs
-```
-
-### 4b. OCR 转 Markdown
-
-```bash
-# PaddleOCR API（用户提供 Token）
-export PADDLEOCR_TOKEN="<用户提供，不要写入文件>"
-python .claude/skills/literature-pdf-ocr-library/scripts/paddleocr_layout_to_markdown.py \
-  .pipeline/literature/<corpus-name>/papers/*/paper.pdf \
-  --output-dir .pipeline/literature/<corpus-name>/papers \
-  --skip-existing
-
-# pdfminer fallback（用户已通过 AskUserQuestion 确认）
-python .claude/skills/literature-pdf-ocr-library/scripts/paddleocr_layout_to_markdown.py \
-  .pipeline/literature/<corpus-name>/papers/*/paper.pdf \
-  --output-dir .pipeline/literature/<corpus-name>/papers \
-  --fallback-pdfminer
-```
-
-### 4c. 生成索引
-
-```bash
-python .claude/skills/literature-pdf-ocr-library/scripts/build_library_index.py \
-  --library-root .pipeline/literature/<corpus-name>
-```
-
-### 4d. 补充搜索（元数据层）
-
-调用 `inno-deep-research` skill 搜索 OCR 没有覆盖的方向，每个方向至少找 5 篇。
-
-### 4e. 更新 literature_bank.md
-
-将所有论文逐条追加（含 OCR 路径字段）：
-
-```
-| [URL] | Title | Year | Venue | Relevance | accepted | Date | OCR路径 |
-```
-
-OCR 路径填实际路径，例如：
-`.pipeline/literature/humanoid-core/papers/2502-13817-asap/ocr/paper/doc_0.md`
-没有 OCR 的填 `none`。
-
-完成后生成 `.pipeline/docs/gap_matrix.md` 分析研究空白，更新 `.pipeline/memory/agent_handoff.md`。
-
-## 第五步：展示结果摘要
-
-结果回来后告诉用户：
-
-- 下载了多少篇、OCR 成功多少篇
-- 新增了多少篇（总计多少篇）
-- 主要覆盖了哪些方向
-- gap_matrix.md 找到了哪几个研究空白
-
-用 `AskUserQuestion` 询问：
-- `够了，进入 /omp:ideate`
-- `还需要补充搜索某个方向`
-- `看看 gap_matrix 后再决定`
+立即更新 `.pipeline/tasks/tasks.json`、`.pipeline/memory/project_truth.md` 与 `.pipeline/memory/agent_handoff.md`，用 `AskUserQuestion` 展示调研摘要并询问：
+- `文献已就绪，进入 /omp:ideate 生成并评估创新点`
+- `继续补充检索某个细分方向`
+- `先查看完整 gap_matrix.md 再决定`

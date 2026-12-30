@@ -5,7 +5,7 @@
 <h1 align="center">Oh My Paper</h1>
 
 <p align="center">
-  <strong>Structured academic research workflows and persistent project memory for Codex CLI.</strong>
+  <strong>Structured academic research workflows and shared <code>.pipeline/</code> project memory across Antigravity CLI (<code>agy</code>), Codex CLI, and Claude Code.</strong>
 </p>
 
 <p align="center">
@@ -13,7 +13,9 @@
 </p>
 
 <p align="center">
+  <img src="https://img.shields.io/badge/Antigravity_CLI-native_plugin-0f766e?style=flat-square" alt="Antigravity CLI plugin" />
   <img src="https://img.shields.io/badge/Codex-plugin-blueviolet?style=flat-square" alt="Codex plugin" />
+  <img src="https://img.shields.io/badge/Claude_Code-plugin-d97706?style=flat-square" alt="Claude Code plugin" />
   <img src="https://img.shields.io/badge/agents-5-ff69b4?style=flat-square" alt="5 agents" />
   <img src="https://img.shields.io/badge/skills-44-green?style=flat-square" alt="44 skills" />
   <img src="https://img.shields.io/badge/workflows-9-blue?style=flat-square" alt="9 workflows" />
@@ -24,40 +26,136 @@
 
 ## Overview
 
-Oh My Paper is a Codex plugin for managing academic research as a reproducible, file-backed workflow. It provides commands for literature review, research ideation, experiment management, manuscript preparation, and review. Project state is stored in `.pipeline/`, allowing work to continue across Codex sessions without relying on chat history.
+Oh My Paper is a multi-CLI research plugin suite for managing academic research as a reproducible, file-backed workflow. It provides structured workflows for literature surveys, research ideation, experiment tracking, manuscript drafting, and peer review. All project memory lives under `.pipeline/` inside your research directory, allowing **Antigravity CLI (`agy`)**, **Codex CLI (`codex`)**, and **Claude Code (`claude`)** to work on the **exact same project directory** interchangeably without relying on chat history.
 
-The Codex integration is the primary supported interface. The repository also retains the original Claude Code plugin for compatibility; both integrations use the same `.pipeline/` data format.
+The repository uses a **single-repo shared domain core + three native plugin adapters** architecture:
+- **`plugins/oh-my-paper-agy` (Antigravity CLI native plugin — primary recommended)**: Built natively around `ask_question`, `update_steps`, `invoke_subagent` (with optional `Workspace: "branch"` isolation), 5 native specialist subagents, and `protojson` lifecycle hooks.
+- **`plugins/oh-my-paper-codex` (Codex CLI plugin)**: Interactive `$omp-*` workflows and scope-aware installer/updater.
+- **`plugins/oh-my-paper` (Claude Code plugin)**: `/omp:*` slash commands and `AskUserQuestion` workflows.
+- **`skills/` (35 host-agnostic shared domain skills)** + **`scripts/lib/omp-pipeline.mjs` (cross-CLI `.pipeline/` state engine)**.
 
-### Project origin and Codex adaptation
+### Project origin and multi-CLI architecture
 
-This project originated as a fork of [LigphiDonk/Oh-my--paper](https://github.com/LigphiDonk/Oh-my--paper). The original implementation was developed primarily for Claude Code because the Codex CLI available at that time did not provide an equivalent integration model for discoverable workflow skills, structured interactive input, lifecycle hooks, and subagent-based delegation.
-
-Subsequent Codex releases introduced the capabilities required to implement these workflows natively, including plugin manifests, discoverable skills, lifecycle hooks, and native subagent support. The maintained edition at [humertank0/Oh-my--paper](https://github.com/humertank0/Oh-my--paper) adapts the research workflow to those interfaces and is owned, distributed, and updated from that repository. It retains the shared `.pipeline/` project-state format and Claude Code compatibility files.
+This project evolved from [LigphiDonk/Oh-my--paper](https://github.com/LigphiDonk/Oh-my--paper) and is maintained at [humertank0/Oh-my--paper](https://github.com/humertank0/Oh-my--paper). It decouples shared academic domain skills from host-specific orchestration workflows, adds first-class native support for **Antigravity CLI (`agy`)**, and unifies `.pipeline/.session-context.md` and stage-transition state across all three CLIs.
 
 ### Core capabilities
 
-- Nine interactive `$omp-*` workflow entries for Codex CLI
-- A five-stage research process: Survey, Ideation, Experiment, Publication, and Promotion
-- Five specialist agent roles with defined responsibilities and memory scopes
-- Forty-four bundled skills for literature processing, experimentation, writing, and review
-- Project-local persistent state under `.pipeline/`
-- Lifecycle hooks for session context and state maintenance
-- Delegation to Codex subagents or separate Codex terminals
-- Optional remote experiment execution over SSH and rsync
+- Seamless **3-CLI shared `.pipeline/` memory** (`agy`, `codex`, `claude`) in one research project directory
+- Nine structured workflows (`omp-setup`, `omp-plan`, `omp-survey`, `omp-ideate`, `omp-experiment`, `omp-write`, `omp-review`, `omp-delegate`, `omp-sync`)
+- Five-stage research pipeline: Survey, Ideation, Experiment, Publication, and Promotion
+- Five specialist agent roles with scoped memory loading
+- 35 shared domain skills + 9 host-native orchestration workflows (44 skills per bundle)
+- Idempotent lifecycle hooks for startup context injection, stage completion detection, and review logging
+- Optional remote GPU experiment execution over SSH and rsync (`remote-experiment`)
 
 ---
 
 ## Requirements
 
-- Codex CLI 0.144.1 or later
-- Node.js available on `PATH`
-- Git
+- Node.js (18+) and Git available on `PATH`
+- At least one supported CLI client:
+  - **Antigravity CLI (`agy`)** (recommended)
+  - **Codex CLI** (0.144.1 or later)
+  - **Claude Code (`claude`)**
 
 Remote experiment execution additionally requires SSH, rsync, and a configured remote environment.
 
 ---
 
-## Installation
+## Quick Interactive Installation (Recommended: Auto-Detect & Choose CLIs)
+
+You do not need to run separate installers manually. The unified installer automatically detects whether **Antigravity CLI (`agy`)**, **Codex CLI (`codex`)**, and **Claude Code (`claude`)** are present on your machine and presents an interactive selection menu:
+- **Press Enter for Option 1 (Install for all detected CLIs — recommended)**: If you later stop using one CLI and open the same paper directory in another CLI on your machine, both `.pipeline/` shared memory and the target CLI's plugin are already in place with **zero re-installation**;
+- **Lossless migration from original upstream Claude plugin**: If you previously installed the original upstream `LigphiDonk/Oh-my--paper` Claude Code plugin (`omp@oh-my-paper` v1.0.0), running `./scripts/install.sh` or `./scripts/update.sh` automatically detects and overrides it in place to `v1.3.0` (deduplicating legacy `.claude/settings.json` `SessionStart` entries and losslessly mirroring legacy `.pipeline/docs/result_summary.md` files) while **preserving 100% of your existing `.pipeline/` research memory**;
+- Or enter a single option (`2`, `3`, `4`), comma-separated choices (`2,3`), or `5` to pre-stage plugin bundles for CLIs you plan to install later.
+
+macOS or Linux:
+
+```bash
+git clone https://github.com/humertank0/Oh-my--paper.git /tmp/oh-my-paper
+cd /tmp/oh-my-paper
+./scripts/install.sh
+```
+
+Windows PowerShell:
+
+```powershell
+git clone https://github.com/humertank0/Oh-my--paper.git $env:TEMP\oh-my-paper
+Set-Location $env:TEMP\oh-my-paper
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
+```
+
+Common flags (including non-interactive mode):
+
+```bash
+# Project-scoped installation for a single research directory
+./scripts/install.sh --scope project --project-root /path/to/research-project
+
+# Non-interactive installation for all detected CLIs or explicit targets
+./scripts/install.sh --targets auto
+./scripts/install.sh --targets agy,codex
+
+# Unified interactive upgrade: upgrades installed plugins AND offers to install for any newly detected CLIs
+./scripts/update.sh
+# Non-interactive upgrade + auto-install for any newly added CLIs on PATH
+./scripts/update.sh --targets detected
+node scripts/manage-plugins.mjs status
+```
+
+---
+
+## Standalone Installation Reference: Antigravity CLI (`agy`) Native Plugin
+
+`oh-my-paper-agy` supports global and project installation scopes. Discovered plugins are enabled automatically by default without editing `config.json`, and the installer automatically cleans up legacy `omp-*` symlinks under `~/.gemini/config/skills/` so they do not shadow the plugin:
+
+| Scope | Plugin path | Availability |
+|:---|:---|:---|
+| Global/personal | `~/.gemini/config/plugins/oh-my-paper-agy` | Available to `agy` across all workspaces |
+| Project/repository | `<project>/.agents/plugins/oh-my-paper-agy` | Available only when `agy` is opened in that project |
+
+### 1. Global installation (default)
+
+macOS or Linux:
+
+```bash
+git clone https://github.com/humertank0/Oh-my--paper.git /tmp/oh-my-paper
+cd /tmp/oh-my-paper
+./scripts/install-agy-plugin.sh --scope global
+```
+
+Windows PowerShell:
+
+```powershell
+git clone https://github.com/humertank0/Oh-my--paper.git $env:TEMP\oh-my-paper
+Set-Location $env:TEMP\oh-my-paper
+powershell -ExecutionPolicy Bypass -File .\scripts\install-agy-plugin.ps1 --scope global
+```
+
+### 2. Project installation
+
+```bash
+./scripts/install-agy-plugin.sh --scope project --project-root /path/to/research-project
+```
+
+### 3. Upgrade, status, and strict validation
+
+```bash
+# Auto-detect installed scope(s) (project and/or global) and upgrade in place
+./scripts/update-agy-plugin.sh --project-root /path/to/research-project
+
+# Inspect installation status and shadowing skill checks
+node scripts/manage-agy-plugin.mjs status --scope all --project-root /path/to/research-project
+
+# Run official strict validation and contract checks
+agy plugin validate plugins/oh-my-paper-agy --strict
+npm run agy:plugin:check
+```
+
+Launch `agy` in your research project root and invoke `omp-setup` to initialize `.pipeline/`, `AGENTS.md`, and `CLAUDE.md`.
+
+---
+
+## Installation: Codex CLI Plugin
 
 Oh My Paper supports two Codex installation scopes. Select the scope according to where the workflows should be available.
 
@@ -106,7 +204,7 @@ Set-Location $env:TEMP\oh-my-paper
 powershell -ExecutionPolicy Bypass -File .\scripts\install-codex-plugin.ps1 --scope project --project-root C:\path\to\research-project
 ```
 
-The installer copies a self-contained plugin into the selected scope, writes or updates the corresponding marketplace entry, and attempts to install and enable the plugin through Codex. It does not create, remove, or modify `.pipeline/` or `AGENTS.md` in a research project. Restart Codex after installation.
+The installer copies a self-contained plugin into the selected scope, updates the corresponding marketplace entry, registers the 5 native `.toml` custom subagents (`~/.codex/agents/omp_*.toml` or `<project>/.codex/agents/omp_*.toml`), merges lifecycle hooks non-destructively into `hooks.json`, and attempts to enable the plugin via `codex plugin add`. It does not modify `.pipeline/` or `AGENTS.md` in a research project. Restart Codex after installation.
 
 To validate the source bundle and inspect both installation scopes:
 
@@ -202,11 +300,11 @@ codex plugin list
 node scripts/manage-codex-plugin.mjs status --scope all --project-root /path/to/research-project
 ```
 
-For this release, every upgraded scope should report `installedVersion` as `1.2.1`, `marketplaceHasEntry` as `true`, and `upgradeRequired` as `false`. Continuous interaction and execution in normal mode is enforced in version `1.2.1` and later.
+For this release, every upgraded scope should report `installedVersion` as `1.3.0`, `marketplaceHasEntry`, `allAgentsInstalled`, and `hooksRegistered` as `true`, and `upgradeRequired` as `false`.
 
 #### 7. Verify workflow behavior
 
-Open a new Codex session in normal execution mode and invoke `$omp-setup` or `$omp-ideate`. The workflow must use numbered text questions and, after receiving the answer, immediately continue with file writes or command execution in the same mode. It must not enter Plan mode or ask the user to switch modes in either direction.
+Open a new Codex session in normal execution mode and invoke `$omp-setup`, `$omp-ideate`, or `$omp-delegate`. Workflows remain strictly in normal execution mode (never entering Plan mode), prefer `request_user_input_async` when available (falling back to concise numbered text questions on older Codex versions), and dispatch specialist tasks natively via `spawn_agent` + `wait_agent` against the registered `omp_*` TOML subagents.
 
 #### Clean reinstall if the previous behavior remains
 
@@ -238,9 +336,9 @@ Open Codex in the root directory of the research project and run:
 $omp-setup
 ```
 
-`$omp-setup` requests the research topic and initial stage, then creates `AGENTS.md` and the `.pipeline/` project state. The directory is created only after the initialization questions have been completed.
+`$omp-setup` requests the research topic and initial stage, then creates cross-CLI `AGENTS.md`, `CLAUDE.md`, and the shared `.pipeline/` project state.
 
-Oh My Paper deliberately does not invoke `request_user_input` or use Plan mode. Every workflow asks concise numbered text questions in normal execution mode and, after receiving an answer, continues directly with file writes, command execution, or delegation in the same session. This avoids switching into Plan mode for confirmation and switching back before execution.
+All Codex workflows stay strictly in normal execution mode (never switching into legacy Plan mode): they prefer modern Codex's built-in `request_user_input_async` tool for structured multiple-choice confirmation (with automatic fallback to numbered plain-text questions on older versions), and continue directly with file writes, commands, or native `spawn_agent` subagent delegation in the same session.
 
 After initialization, select the workflow appropriate to the current research stage. For example:
 
@@ -410,45 +508,75 @@ The implementation uses SSH and rsync through the `compute-helper` CLI. Success 
 
 ---
 
-## Claude Code Compatibility
+## Multi-CLI Shared Memory Comparison (AGY / Codex / Claude Code)
 
-The repository retains the original Claude Code plugin and `/omp:...` commands. Codex CLI and Claude Code use the same `.pipeline/` project-state format, so a project initialized with either interface can be continued with the other.
+All three plugins read and write the exact same `.pipeline/` format. A project initialized in any CLI can be resumed immediately in either of the other two:
 
-| Capability | Codex CLI | Claude Code |
-|:---|:---|:---|
-| Workflow entry | `$omp-...` | `/omp:...` |
-| Interaction | Numbered text questions in normal execution mode | `AskUserQuestion` |
-| Persistent project state | `.pipeline/` | `.pipeline/` |
-| Current release priority | Primary | Compatibility |
-
-Codex behavior is the mandatory verification target for new workflow changes. Changes intended to affect both integrations should be verified independently in each interface.
+| Capability | Antigravity CLI (`agy`) | Codex CLI (`codex`) | Claude Code (`claude`) |
+|:---|:---|:---|:---|
+| **Plugin bundle** | `plugins/oh-my-paper-agy` | `plugins/oh-my-paper-codex` | `plugins/oh-my-paper` |
+| **Workflow entry** | Native `omp-*` skills | `$omp-*` skills | `/omp:*` commands |
+| **Interactive confirmation** | Native `ask_question` + `update_steps` | Native `request_user_input_async` in normal mode (numbered text fallback) | `AskUserQuestion` |
+| **Delegation** | Native `invoke_subagent` (5 subagents + `branch` isolation) & cross-CLI dispatch | Native `spawn_agent` + `wait_agent` (5 `.toml` subagents incl. read-only `omp_reviewer`) & `codex exec --worktree` | Native Claude subagents (5 YAML subagents incl. read-only `reviewer`) & cross-CLI dispatch |
+| **Lifecycle hooks** | `SessionStart` / `PostToolUse` (`write_file\|edit_file`) / `Stop` (`protojson`) | `.codex/hooks.json` (`SessionStart` / `PostToolUse` `hookSpecificOutput` + `Stop`) | `SessionStart` / `PostToolUse` / `Stop` |
+| **Shared project state** | `.pipeline/` + `AGENTS.md` | `.pipeline/` + `AGENTS.md` | `.pipeline/` + `CLAUDE.md` |
 
 ---
 
 ## Development and Contribution
 
-Contributions should preserve the shared project-state format and maintain consistency between the English and Chinese documentation.
+Contributions should preserve cross-CLI compatibility for `.pipeline/` and keep English and Chinese documentation aligned.
 
-When adding or modifying a skill:
-
-1. update the corresponding directory under `skills/`;
-2. provide valid YAML frontmatter in `SKILL.md`; and
-3. update `skills/research-catalog.json` when the catalog changes.
-
-For Codex plugin changes, update `plugins/oh-my-paper-codex/.codex-plugin/plugin.json` as required and run:
+- Top-level `skills/` holds **only host-agnostic shared domain skills** (35 skills). Host-specific `omp-*` workflow skills live inside their respective plugin bundles (`plugins/oh-my-paper-agy/skills/omp-*` and `plugins/oh-my-paper-codex/skills/omp-*`).
+- After adding or removing a shared domain skill under `skills/`, synchronize plugin symlinks:
 
 ```bash
-npm run codex:plugin:check
-npm run codex:plugin:installer:test
+npm run plugins:skills:sync
 ```
 
-Claude Code plugin and marketplace versions must be updated separately when their cached artifacts change.
+Validate all plugin bundles and run the installer & shared-memory test suites before committing:
+
+```bash
+npm run plugins:check
+npm run plugins:test
+```
 
 ---
 
 ## Uninstallation
 
-Uninstall the same scope that was selected during installation. The uninstaller removes only the plugin files and marketplace entry for that scope; it does not remove `.pipeline/` or `AGENTS.md`.
+Uninstall the same scope that was selected during installation. Uninstallers remove only plugin files for that scope and never touch `.pipeline/`, `AGENTS.md`, or `CLAUDE.md` in your research projects.
+
+### Unified Interactive Uninstaller (Recommended)
+
+Automatically detects which CLIs currently have Oh My Paper installed and prompts for single or multi-select removal:
+
+```bash
+# macOS / Linux
+./scripts/uninstall.sh
+
+# Windows PowerShell
+powershell -ExecutionPolicy Bypass -File .\scripts\uninstall.ps1
+```
+
+### Antigravity CLI (`agy`)
+
+macOS and Linux:
+
+```bash
+# Global/personal scope
+./scripts/uninstall-agy-plugin.sh --scope global
+
+# Project/repository scope
+./scripts/uninstall-agy-plugin.sh --scope project --project-root /path/to/research-project
+```
+
+Windows PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-agy-plugin.ps1 --scope global
+powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-agy-plugin.ps1 --scope project --project-root C:\path\to\research-project
+```
 
 ### Codex on macOS and Linux
 

@@ -1,33 +1,41 @@
 ---
 name: codex-dispatch
-description: Delegate coding tasks to OpenAI Codex CLI
-version: "1.0"
+description: Delegate coding or research execution tasks non-interactively to OpenAI Codex CLI (`codex exec`) while sharing `.pipeline/` project memory.
+version: "1.3.0"
 stages:
   - experiment
   - analysis
 tools:
   - bash
-primaryIntent: Invoke Codex as a sub-agent for coding tasks when OpenAI models are preferred
+primaryIntent: Invoke Codex CLI non-interactively for coding or experiment tasks
 ---
 
-# Codex 委派技能
+# Codex CLI 非交互委派技能（`codex exec`）
 
-当用户明确要求使用 OpenAI 模型，或需要利用 Codex 的特定能力时，通过 `exec` 工具调用 Codex CLI。
+当你在 Claude Code 或 Antigravity CLI (`agy`) 中需要调用本机 **Codex CLI** 执行代码实现、实验脚本调试或独立验证任务，且共享当前目录的 `.pipeline/` 记忆时，使用现代 `codex exec` 子命令。
 
-## 适用场景
-- 用户要求使用 GPT / o3 / o4 模型
-- 需要 OpenAI 特有的代码补全能力
-- 与 OpenAI 生态集成的任务
-
-## 调用方式
+## 标准调用方式（共享当前工作区与 `.pipeline/`）
 
 ```bash
-codex --approval-mode full-auto \
-  -p "<详细任务描述>" \
-  --cwd {baseDir}
+codex exec \
+  -C "<项目根目录>" \
+  -s workspace-write \
+  --subagents \
+  -o .pipeline/.last-codex-output.md \
+  "请先读取 .pipeline/memory/execution_context.md 与 .pipeline/memory/project_truth.md，完成任务后将交接摘要追加写入 .pipeline/memory/agent_handoff.md：<具体任务补充说明>"
 ```
 
-## 注意
-- 默认优先使用 Claude Code（推理能力更强）
-- 仅在用户明确请求 OpenAI 模型时使用 Codex
-- Codex 会自动读取项目上下文
+## 隔离 Git Worktree 模式（适合高风险重构或探索性实验）
+
+```bash
+codex exec \
+  -C "<项目根目录>" \
+  --worktree \
+  -s workspace-write \
+  -o .pipeline/.last-codex-output.md \
+  "<详细任务描述>"
+```
+
+## 注意事项
+- 调用前先将任务目标、输入材料和验收标准写入 `.pipeline/memory/execution_context.md`，让 Codex 直接从共享记忆读取完整上下文，避免超长命令行转义问题。
+- 执行完成后检查 `.pipeline/.last-codex-output.md` 与 `.pipeline/memory/agent_handoff.md`，验收通过后同步更新 `.pipeline/tasks/tasks.json` 与 `.pipeline/memory/project_truth.md`。

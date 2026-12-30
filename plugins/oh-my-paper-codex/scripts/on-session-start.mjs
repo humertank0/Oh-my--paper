@@ -1,70 +1,55 @@
 /**
- * on-session-start.mjs
- * Codex 版本 — 生成 .pipeline/.session-context.md 供 AGENTS.md 引用
- * 可通过 `node scripts/on-session-start.mjs` 手动触发
+ * on-session-start.mjs (Codex CLI Native Hook)
+ * Injects shared .pipeline/ context into Codex via `hookSpecificOutput.additionalContext`
+ * when inside an Oh My Paper research project; outputs `{}` otherwise.
  */
-import fs from "node:fs/promises";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import path from "node:path";
-
-const PROJECT = process.cwd();
-const SESSION_CONTEXT = path.join(PROJECT, ".pipeline", ".session-context.md");
-const TTL_MS = 5 * 60 * 1000;
+import { buildSessionContext, readHookInput, resolveResearchProjectRoot } from "./omp-pipeline.mjs";
 
 async function main() {
-  // 如果已经有新鲜的 context，跳过
-  if (existsSync(SESSION_CONTEXT)) {
-    if (Date.now() - statSync(SESSION_CONTEXT).mtimeMs < TTL_MS) return;
+  const { raw, json } = await readHookInput();
+  const projectRoot = resolveResearchProjectRoot(json);
+  if (!projectRoot) {
+    if (json) process.stdout.write("{}\n");
+    return;
   }
 
-  // 检查是否是研究项目
-  const pipelineDir = path.join(PROJECT, ".pipeline");
-  if (!existsSync(pipelineDir)) return;
-
-  const lines = ["# Session Context (Auto-generated)", ""];
-
-  const briefPath = path.join(pipelineDir, "docs", "research_brief.json");
-  if (existsSync(briefPath)) {
-    try {
-      const brief = JSON.parse(readFileSync(briefPath, "utf8"));
-      lines.push(`**当前阶段**: ${brief.currentStage || "unknown"}`);
-      lines.push(`**研究主题**: ${brief.topic || ""}`);
-      lines.push("");
-    } catch {}
+  const result = await buildSessionContext(projectRoot, { client: "codex" });
+  if (!result) {
+    if (json) process.stdout.write("{}\n");
+    return;
   }
 
-  const contextPath = path.join(pipelineDir, "memory", "execution_context.md");
-  if (existsSync(contextPath)) {
-    const content = readFileSync(contextPath, "utf8").trim();
-    if (content) {
-      lines.push("## 当前任务");
-      lines.push(content.split("\n").slice(0, 30).join("\n"));
-      lines.push("");
-    }
+  const { state, markdown } = result;
+  const additionalContext = [
+    markdown,
+    "",
+    "## Codex 会话启动指引",
+    `当前目录是 Oh My Paper 跨 CLI 共享研究项目（根目录: \`${state.projectRoot}\`）。`,
+    "1. 若用户首条消息已指定 `$omp-*` 工作流或明确任务，直接按该工作流读取对应 `.pipeline/memory/` 文件推进，不要重复询问角色。",
+    `2. 若用户首条消息未指定具体任务，优先调用 \`request_user_input_async\`（若不可用则输出简短编号文本问题，切勿进入 Plan mode）让用户选择工作模式（将当前阶段 \`${state.currentStage}\` 推荐项放在第一位）：`,
+    "   - `统筹规划 ($omp-plan)` — 审视全局进展、评审产出、分配下一步",
+    "   - `文献调研 ($omp-survey)` — 检索真实论文、下载 PDF/OCR、更新 literature_bank 与 gap_matrix",
+    "   - `创新构思 ($omp-ideate)` — 精读 OCR 全文，生成并评估候选创新方向",
+    "   - `实验执行 ($omp-experiment)` — 设计实验方案、运行代码或 spawn omp_experiment_driver 子代理",
+    "   - `论文写作 ($omp-write)` — 按章节撰写 LaTeX、生成图表与核查 BibTeX 引用",
+    "   - `论文评审 ($omp-review)` — 调用只读 omp_reviewer 子代理执行五维同行评审",
+  ].join("\n");
+
+  if (json) {
+    process.stdout.write(
+      `${JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: "SessionStart",
+          additionalContext,
+        },
+      })}\n`,
+    );
+  } else if (!raw) {
+    process.stdout.write(`${additionalContext}\n`);
   }
-
-  const handoffPath = path.join(pipelineDir, "memory", "agent_handoff.md");
-  if (existsSync(handoffPath)) {
-    const content = readFileSync(handoffPath, "utf8");
-    const matches = [...content.matchAll(/^## Handoff:.+$/gm)];
-    if (matches.length > 0) {
-      const last = content.slice(matches[matches.length - 1].index).trim();
-      lines.push("## 上一步交接");
-      lines.push(last.split("\n").slice(0, 10).join("\n"));
-      lines.push("");
-    }
-  }
-
-  lines.push(`_生成时间: ${new Date().toISOString()}_`);
-
-  const output = lines.join("\n");
-
-  // 输出到 stdout
-  process.stdout.write(output + "\n");
-
-  // 同时写文件备用
-  await fs.mkdir(path.dirname(SESSION_CONTEXT), { recursive: true });
-  await fs.writeFile(SESSION_CONTEXT, output, "utf8");
 }
 
-main().catch(() => process.exit(0));
+main().catch(() => {
+  process.stdout.write("{}\n");
+  process.exit(0);
+});

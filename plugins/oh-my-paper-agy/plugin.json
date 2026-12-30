@@ -1,0 +1,18 @@
+{
+  "name": "oh-my-paper-agy",
+  "displayName": "Oh My Paper",
+  "version": "1.3.0",
+  "description": "Structured academic research workflows, 5 specialist subagents, 44 research skills, and cross-CLI shared .pipeline/ memory (compatible with Antigravity CLI, Claude Code, and Codex).",
+  "logo": "assets/icon.png",
+  "author": {
+    "name": "humertank0",
+    "url": "https://github.com/humertank0"
+  },
+  "homepage": "https://github.com/humertank0/Oh-my--paper",
+  "repository": "https://github.com/humertank0/Oh-my--paper",
+  "suggestedPrompts": [
+    "使用 omp-setup 初始化当前目录的学术研究项目",
+    "运行 omp-plan 查看当前研究进展并规划下一步",
+    "启动 omp-survey 进行文献检索、PDF 下载与研究空白分析"
+  ]
+}

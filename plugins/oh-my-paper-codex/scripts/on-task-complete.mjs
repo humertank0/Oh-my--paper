@@ -1,59 +1,40 @@
 /**
- * on-task-complete.mjs
- * 解析 omp_executor_report 块，追加到 review_log.md
- * 手动触发：echo "..." | node scripts/on-task-complete.mjs
+ * on-task-complete.mjs (Codex CLI Native Stop Hook)
+ * Parses `last_assistant_message` from Codex's Stop hook stdin JSON (or raw piped text),
+ * records any `omp_executor_report` block into `.pipeline/memory/review_log.md`,
+ * refreshes `.pipeline/.session-context.md` for seamless handoff to Antigravity / Claude Code,
+ * and outputs strict `{}` (never `hookSpecificOutput`, which Codex forbids on Stop hooks).
  */
-import fs from "node:fs/promises";
-import path from "node:path";
-
-const PROJECT = process.cwd();
+import {
+  buildSessionContext,
+  readHookInput,
+  recordExecutorReportFromText,
+  resolveResearchProjectRoot,
+} from "./omp-pipeline.mjs";
 
 async function main() {
-  const stdin = await readStdin();
-  if (!stdin.trim()) return;
+  const { raw, json } = await readHookInput();
+  const projectRoot = resolveResearchProjectRoot(json);
+  if (!projectRoot) {
+    if (json) process.stdout.write("{}\n");
+    return;
+  }
 
-  const report = extractExecutorReport(stdin);
-  if (!report) return;
+  const candidateText = typeof json?.last_assistant_message === "string" && json.last_assistant_message
+    ? json.last_assistant_message
+    : raw;
 
-  const reviewLogPath = path.join(PROJECT, ".pipeline", "memory", "review_log.md");
-  const ts = new Date().toISOString().slice(0, 16).replace("T", " ");
-  const entry = [
-    `\n## Executor Report — ${ts}`,
-    `**Task**: ${report.taskId || "unknown"}`,
-    `**Summary**: ${report.summary || ""}`,
-    `**Confidence**: ${report.confidence || "unknown"}`,
-    report.artifacts?.length ? `**Artifacts**: ${report.artifacts.join(", ")}` : "",
-    report.issues?.length ? `**Issues**: ${report.issues.join("; ")}` : "",
-    "**Status**: ⏳ pending-review",
-    "",
-  ].filter(Boolean).join("\n");
+  const res = await recordExecutorReportFromText(projectRoot, candidateText);
+  await buildSessionContext(projectRoot, { client: "codex", force: true });
 
-  await fs.mkdir(path.dirname(reviewLogPath), { recursive: true });
-  await fs.appendFile(reviewLogPath, entry + "\n", "utf8");
-
-  // hook-event 通知
-  const eventsDir = path.join(PROJECT, ".pipeline", ".hook-events");
-  await fs.mkdir(eventsDir, { recursive: true });
-  await fs.writeFile(
-    path.join(eventsDir, `${Date.now()}.json`),
-    JSON.stringify({ type: "executor-report", taskId: report.taskId, timestamp: Date.now() }),
-    "utf8"
-  );
-
-  console.log(`✅ Executor report for '${report.taskId}' added to review_log.md`);
+  if (json) {
+    process.stdout.write("{}\n");
+  } else if (res.recorded) {
+    console.log(`✅ Executor report for '${res.report.taskId || "unknown"}' added to review_log.md`);
+  }
 }
 
-function extractExecutorReport(text) {
-  const matches = [...text.matchAll(/```omp_executor_report\s*([\s\S]*?)```/g)];
-  if (!matches.length) return null;
-  try { return JSON.parse(matches[matches.length - 1][1].trim()); } catch { return null; }
-}
-
-async function readStdin() {
-  if (process.stdin.isTTY) return "";
-  const chunks = [];
-  for await (const chunk of process.stdin) chunks.push(chunk);
-  return Buffer.concat(chunks).toString("utf8");
-}
-
-main().catch(() => process.exit(0));
+main().catch(() => {
+  process.stdout.write("{}\n");
+  process.exit(0);
+});

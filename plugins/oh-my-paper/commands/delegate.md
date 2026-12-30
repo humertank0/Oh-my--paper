@@ -1,89 +1,41 @@
 ---
-description: 为代码/实验任务生成 Codex prompt，用户复制到新终端执行，结果自动落到共享文件
+description: 原生子任务委派工作流：自动拼装 .pipeline/ 上下文并委派给 Claude Code 原生专业子代理（或跨 CLI 调度 Codex）执行，完成后自动评审与同步共享记忆
 ---
 
-> **必须使用 AskUserQuestion 工具进行所有确认步骤，不得用纯文字替代。**
+> **必须使用 `AskUserQuestion` 工具进行所有确认步骤，不得用纯文字替代。**
 
-你是 Oh My Paper 研究项目的 Orchestrator。此命令专用于需要 Codex 执行的**代码和实验任务**。
+你是 Oh My Paper 研究项目的 **Conductor（统筹者）**。任务委派直接通过 **Claude Code 原生子代理**（或非交互跨 CLI 调度）在当前会话闭环完成——无需让用户手动开新终端复制命令，也严禁使用 `sleep` 轮询文件标记。
 
-## 第一步：读取上下文
+## 第一步：读取 `.pipeline/` 上下文并拟定任务包
 
-```bash
-cat .pipeline/memory/project_truth.md
-cat .pipeline/memory/agent_handoff.md
-cat .pipeline/memory/decision_log.md
-cat .pipeline/docs/research_brief.json
-```
+并行读取：
+- `.pipeline/docs/research_brief.json`
+- `.pipeline/memory/project_truth.md`
+- `.pipeline/memory/execution_context.md`
+- `.pipeline/memory/agent_handoff.md`
+- `.pipeline/memory/decision_log.md`
 
-## 第二步：展示计划，等待确认
+整理拟委派任务的：**具体目标与文件边界**、**注入背景摘要**（主题、阶段、最近 3 条已否决路线、上一步交接）及**预期产出文件**。
 
-用 `AskUserQuestion` 向用户展示将要委派的任务摘要：
+## 第二步：用 `AskUserQuestion` 确认执行角色与方式
 
-- **任务内容**：用 1-2 句话描述将交给 Codex 做什么
-- **注入的上下文**：列出将附带哪些背景信息
-- **输出文件**：Codex 完成后会写入哪个文件
+展示任务包摘要，用 `AskUserQuestion` 让用户确认派发方式：
+- `Claude Code 原生子代理（推荐：按职责派发给 experiment-driver / literature-scout / paper-writer / reviewer）`
+- `跨 CLI 非交互委派给本机 Codex CLI（codex-dispatch，仅当本机 PATH 检测到 codex 时提供该选项）`
+- `先调整任务范围或描述再派发`
 
-选项：
-- `确认，生成 prompt`
-- `我来调整任务描述`
-- `取消`
+## 第三步：自动派发与结果回收
 
-## 第三步：生成 Codex prompt（仅在确认后）
+1. 将确认后的完整任务规格写入 `.pipeline/memory/execution_context.md`，并在 `.pipeline/tasks/tasks.json` 中将任务状态置为 `in-progress`。
+2. 按选定方式派发：
+   - **Claude Code 原生子代理**：委派对应的 `experiment-driver`、`literature-scout`、`paper-writer` 或只读 `reviewer` 子代理读取 `.pipeline/memory/execution_context.md` 与 `project_truth.md` 执行任务，完成后更新 `.pipeline/memory/agent_handoff.md` 并返回 `omp_executor_report` 摘要。
+   - **跨 CLI (`codex-dispatch`)**：读取插件内置 `codex-dispatch` 技能说明，调用 `codex exec` 非交互执行并回收输出。
 
-构建完整 prompt，格式如下：
+## 第四步：评审验收与强制同步共享记忆
 
-```
-[项目背景]
-研究主题：（project_truth.md 前 10 行）
-当前阶段：（research_brief.json 的 currentStage）
+核查实际产出文件与 `.pipeline/memory/agent_handoff.md`，向用户简要汇报完成情况，用 `AskUserQuestion` 确认验收：
+- `接受产出，立即同步更新 tasks.json 与 project_truth.md`
+- `需要局部返工修订`
+- `结果不符合预期，放弃并记入 decision_log.md`
 
-[已否决方向 - 不要重蹈]
-（decision_log.md 最近 3 条，如有）
-
-[上一步交接]
-（agent_handoff.md 最近一条 Handoff 块，如有）
-
-[你的任务]
-（确认后的任务描述）
-
-[输出要求]
-完成后将结果摘要写入 .pipeline/memory/agent_handoff.md，
-在文件末尾追加一行 <!-- CODEX_DONE -->
-```
-
-## 第四步：展示给用户复制执行
-
-用代码块展示完整命令，告知用户在**新终端**里执行：
-
-```
-在新终端里运行：
-codex "[完整 prompt]"
-
-或后台运行：
-codex --background "[完整 prompt]"
-```
-
-用 `AskUserQuestion` 询问：
-- `我已经在新终端里跑起来了`
-- `取消`
-
-## 第五步：等待完成，读取结果
-
-用户确认跑起来后，轮询等待完成信号：
-
-```bash
-# 每 10 秒检查一次，最多等 10 分钟
-for i in $(seq 1 60); do
-  grep -q "CODEX_DONE" .pipeline/memory/agent_handoff.md 2>/dev/null && break
-  sleep 10
-done
-cat .pipeline/memory/agent_handoff.md | tail -30
-```
-
-读取结果后向用户简要说明：做了什么、产出了哪些文件、有没有问题。
-
-用 `AskUserQuestion` 询问：
-- `接受结果，继续下一步`
-- `需要 Codex 修改某处`
-- `这个结果有问题，放弃`
-
+验收通过后，立即更新 `.pipeline/tasks/tasks.json`（标为 `done`）并在 `.pipeline/memory/project_truth.md` 追加进展记录。

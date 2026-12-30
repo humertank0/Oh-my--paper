@@ -1,6 +1,6 @@
 ---
 id: research-idea-convergence
-name: Research Idea Convergence
+name: research-idea-convergence
 version: 1.0.0
 description: |-
   Generates 2-4 candidate research directions from survey results, presents them with pros/cons for user selection, and converges to a publishable angle.

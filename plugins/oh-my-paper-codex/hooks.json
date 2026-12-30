@@ -1,5 +1,5 @@
 {
-  "description": "Oh My Paper Codex hooks: inject project context and keep research state synchronized.",
+  "description": "Oh My Paper Codex lifecycle hooks: inject shared .pipeline/ context and synchronize research state.",
   "hooks": {
     "SessionStart": [
       {
@@ -12,6 +12,18 @@
         ]
       }
     ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|Write|Edit|apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"./scripts/on-stage-transition.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
@@ -19,18 +31,6 @@
             "type": "command",
             "command": "node \"./scripts/on-task-complete.mjs\"",
             "timeout": 15
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Write|Edit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"./scripts/on-stage-transition.mjs\"",
-            "timeout": 10
           }
         ]
       }
